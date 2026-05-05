@@ -1,8 +1,19 @@
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { test } from 'node:test';
 
 const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
+const readme = readFileSync(new URL('./README.md', import.meta.url), 'utf8');
+
+test('readme uses organized current panorama assets only', () => {
+  const rootImages = readdirSync(new URL('./', import.meta.url)).filter((name) => /\.(png|jpe?g|webp)$/i.test(name));
+  assert.deepEqual(rootImages, []);
+  assert.match(readme, /docs\/assets\/sample-equirectangular-panorama\.png/);
+  assert.match(readme, /2:1 等矩形投影全景示例/);
+  assert.match(readme, /2:1 equirectangular panorama sample/);
+  assert.doesNotMatch(readme, /panoviewer-.*\.png/);
+  assert.doesNotMatch(readme, /gpt-image-1\.5|gpt-image-1-mini|gpt-image-1/);
+});
 
 test('ai entrypoint is present in the compact toolbar', () => {
   assert.match(html, /id="aiButton"/);

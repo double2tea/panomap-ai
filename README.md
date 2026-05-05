@@ -10,7 +10,7 @@ PanoMap AI 依赖 GPT Image 这类图像生成模型生成 360 度全景图，�
 
 [在线体验](https://panomap-ai.pages.dev/)
 
-![PanoMap AI 预览](./panoviewer-production-optimized.png)
+![2:1 等矩形投影全景示例](./docs/assets/sample-equirectangular-panorama.png)
 
 ## 功能亮点
 
@@ -25,13 +25,9 @@ PanoMap AI 依赖 GPT Image 这类图像生成模型生成 360 度全景图，�
 - 导览地图：按项目隔离本地导览数据，并可导出单文件 HTML 导览。
 - 中英文界面：应用内支持中文和英文切换。
 
-## 截图
+## 功能展示
 
-![上传与查看界面](./panoviewer-optimized-empty-ai.png)
-
-![探索模式](./panoviewer-optimized-explore-frame-active.png)
-
-![AI 面板](./panoviewer-12api-settings.png)
+上方图片是一张 2:1 等矩形投影全景示例，可直接拖入 PanoMap AI 查看。PanoMap AI 的核心流程围绕真实全景图展开：上传全景、浏览当前视角、生成空间入口，并把生成出的新全景或视角图组织成导览。
 
 ## 架构
 
@@ -60,15 +56,15 @@ https://your-worker.your-account.workers.dev
 
 ### OpenAI 官方
 
-OpenAI 官方 GPT Image API 支持图像生成和图像编辑。当前官方文档列出的 GPT Image 模型包括 `gpt-image-1.5`、`gpt-image-1`、`gpt-image-1-mini`，如果你的账号支持更新的 GPT Image 模型，也可以通过 `IMAGE_MODEL` 自行配置。
+OpenAI 官方 Image API 可以作为安全的官方接入方式。请只在你确认所选模型支持 2:1 全景生成、无缝水平衔接和你的目标尺寸后，再配置 `IMAGE_MODEL`。
 
-推荐配置：
+基础配置：
 
 ```text
 IMAGE_API_BASE_URL=https://api.openai.com/v1
-IMAGE_MODEL=gpt-image-1.5
-IMAGE_GENERATION_SIZE=1536x1024
-IMAGE_EDIT_SIZE=1536x1024
+IMAGE_MODEL=your-supported-image-model
+IMAGE_GENERATION_SIZE=your-supported-2-to-1-size
+IMAGE_EDIT_SIZE=your-supported-edit-size
 ```
 
 ChatGPT Plus/Pro 订阅、ChatGPT 图片额度、Codex 登录态不能直接作为网页 API 使用。OpenAI API 与 ChatGPT 订阅是分开计费和管理的。
@@ -170,7 +166,7 @@ By default, the project works as a local panorama viewer. AI generation requires
 
 [Live Demo](https://panomap-ai.pages.dev/)
 
-![PanoMap AI preview](./panoviewer-production-optimized.png)
+![2:1 equirectangular panorama sample](./docs/assets/sample-equirectangular-panorama.png)
 
 ## Features
 
@@ -185,13 +181,9 @@ By default, the project works as a local panorama viewer. AI generation requires
 - Project-scoped local tour data with an exportable single-file HTML guide.
 - Chinese and English UI.
 
-## Screenshots
+## Demo
 
-![Upload and viewer UI](./panoviewer-optimized-empty-ai.png)
-
-![Explore mode](./panoviewer-optimized-explore-frame-active.png)
-
-![AI panel](./panoviewer-12api-settings.png)
+The image above is a 2:1 equirectangular panorama sample that can be dropped directly into PanoMap AI. The core workflow is built around real panorama images: upload a panorama, inspect the current view, generate spatial portals, and organize generated panoramas or view images into a tour.
 
 ## Architecture
 
@@ -220,15 +212,15 @@ You can use either:
 
 ### Official OpenAI
 
-The official OpenAI GPT Image API supports image generation and image editing. The current official docs list GPT Image models such as `gpt-image-1.5`, `gpt-image-1`, and `gpt-image-1-mini`; if your account supports newer GPT Image models, configure them through `IMAGE_MODEL`.
+The official OpenAI Image API can be used as the official integration path. Configure `IMAGE_MODEL` only after you confirm the selected model supports 2:1 panorama generation, seamless horizontal wrap, and your target image sizes.
 
-Recommended configuration:
+Basic configuration:
 
 ```text
 IMAGE_API_BASE_URL=https://api.openai.com/v1
-IMAGE_MODEL=gpt-image-1.5
-IMAGE_GENERATION_SIZE=1536x1024
-IMAGE_EDIT_SIZE=1536x1024
+IMAGE_MODEL=your-supported-image-model
+IMAGE_GENERATION_SIZE=your-supported-2-to-1-size
+IMAGE_EDIT_SIZE=your-supported-edit-size
 ```
 
 ChatGPT Plus/Pro subscriptions, ChatGPT image limits, and Codex sign-in sessions cannot be used directly as a browser image API. OpenAI API billing and ChatGPT billing are separate.

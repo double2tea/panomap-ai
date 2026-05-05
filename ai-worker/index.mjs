@@ -1,5 +1,4 @@
 const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
-const DEFAULT_MODEL = 'gpt-image-1.5';
 const DEFAULT_SIZE = '1536x1024';
 const DEFAULT_EDIT_SIZE = '1536x1024';
 const PANO_PROMPT_SUFFIX =
@@ -63,7 +62,9 @@ function baseUrl(env) {
 }
 
 function imageModel(env) {
-  return String(env.IMAGE_MODEL || DEFAULT_MODEL).trim();
+  const model = String(env.IMAGE_MODEL || '').trim();
+  if (!model) throw Object.assign(new Error('Missing IMAGE_MODEL.'), { status: 500 });
+  return model;
 }
 
 function generationSize(env) {

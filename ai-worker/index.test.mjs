@@ -20,7 +20,7 @@ function env(overrides = {}) {
   return {
     IMAGE_API_KEY: 'test-key',
     IMAGE_API_BASE_URL: 'https://upstream.test/v1',
-    IMAGE_MODEL: 'gpt-image-1.5',
+    IMAGE_MODEL: 'test-image-model',
     IMAGE_GENERATION_SIZE: '1536x1024',
     IMAGE_EDIT_SIZE: '1536x1024',
     DAILY_IMAGE_LIMIT: '2',
@@ -84,7 +84,7 @@ test('pano generation calls gpt image generation with panorama prompt', async ()
   const body = await response.json();
 
   assert.equal(response.status, 200);
-  assert.equal(upstreamBody.model, 'gpt-image-1.5');
+  assert.equal(upstreamBody.model, 'test-image-model');
   assert.equal(upstreamBody.size, '1536x1024');
   assert.equal(upstreamBody.quality, 'high');
   assert.equal(upstreamBody.response_format, undefined);
@@ -110,7 +110,7 @@ test('view edit sends source image as multipart form data', async () => {
   const body = await response.json();
 
   assert.equal(response.status, 200);
-  assert.equal(upstreamForm.get('model'), 'gpt-image-1.5');
+  assert.equal(upstreamForm.get('model'), 'test-image-model');
   assert.equal(upstreamForm.get('size'), '1536x1024');
   assert.equal(upstreamForm.get('quality'), 'high');
   assert.equal(upstreamForm.get('response_format'), null);
@@ -131,6 +131,21 @@ test('missing api key returns explicit server error', async () => {
 
   assert.equal(response.status, 500);
   assert.equal(body.error, 'Missing IMAGE_API_KEY.');
+});
+
+test('missing image model returns explicit server error', async () => {
+  const worker = workerWithFetch(() => {
+    throw new Error('upstream should not be called');
+  });
+
+  const response = await worker.fetch(
+    jsonRequest('/v1/pano/generate', { prompt: 'city' }),
+    env({ IMAGE_MODEL: '' })
+  );
+  const body = await response.json();
+
+  assert.equal(response.status, 500);
+  assert.equal(body.error, 'Missing IMAGE_MODEL.');
 });
 
 test('image provider can be configured for openai compatible services', async () => {
@@ -276,7 +291,7 @@ test('explore job creates async task and resolves to ready image', async () => {
   assert.equal(queued.status, 'queued');
 
   await Promise.all(context.tasks);
-  assert.equal(upstreamForm.get('model'), 'gpt-image-1.5');
+  assert.equal(upstreamForm.get('model'), 'test-image-model');
   assert.equal(upstreamForm.get('size'), '1536x1024');
   assert.match(upstreamForm.get('prompt'), /enter the selected building or area/);
 
