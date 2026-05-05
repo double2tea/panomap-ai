@@ -1,0 +1,13 @@
+name = "panoviewer-ai-worker"
+main = "index.mjs"
+compatibility_date = "2026-04-26"
+
+[vars]
+TWELVE_API_BASE_URL = "https://cdn.12ai.org/v1"
+DAILY_IMAGE_LIMIT = "8"
+PUBLIC_ALLOWED_ORIGIN = "https://panomap-ai.pages.dev,https://*.panomap-ai.pages.dev,https://panoviewer-e65.pages.dev,https://*.panoviewer-e65.pages.dev,https://pano360-viewer.pages.dev,https://*.pano360-viewer.pages.dev"
+ALLOW_FILE_ORIGIN = "false"
+
+[[kv_namespaces]]
+binding = "EXPLORE_JOBS"
+id = "da7af456e2f34f0cb9cbdbcbb9140e92"

@@ -1,0 +1,4710 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>PanoMap AI</title>
+  <meta name="author" content="Double">
+  <meta name="description" content="PanoMap AI is an AI-powered panorama map explorer.">
+  <meta name="contact" content="mailto:double_tea@foxmail.com">
+  <link rel="canonical" href="https://panomap-ai.pages.dev/">
+  <meta property="og:title" content="PanoMap AI">
+  <meta property="og:description" content="AI-powered panorama map explorer.">
+  <meta property="og:type" content="website">
+  <meta property="og:url" content="https://panomap-ai.pages.dev/">
+  <meta name="twitter:card" content="summary">
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='16' fill='%23f8fafc'/%3E%3Cpath d='M6.2 20.8 16 15.4l9.8 5.4L16 26.1 6.2 20.8Z' fill='%23f1f4f7' stroke='%23242d38' stroke-width='1.7' stroke-linejoin='round'/%3E%3Cpath d='M10.4 18.5 16 11.2l5.6 7.3' fill='none' stroke='%23242d38' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'/%3E%3Ccircle cx='16' cy='15.5' r='4.1' fill='%23fff' stroke='%23242d38' stroke-width='1.7'/%3E%3Ccircle cx='16' cy='15.5' r='1.35' fill='%23242d38'/%3E%3Cpath d='M16 7.2v2.1M16 21.7v2.1M8.4 15.5h2.1M21.5 15.5h2.1' fill='none' stroke='%23242d38' stroke-width='1.7' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
+  <style>
+    :root {
+      --bg: #f7f9fb;
+      --ink: #18202b;
+      --muted: #87909d;
+      --line: rgba(24, 32, 43, 0.11);
+      --line-soft: rgba(24, 32, 43, 0.065);
+      --glass: rgba(255, 255, 255, 0.74);
+      --glass-strong: rgba(255, 255, 255, 0.88);
+      --green: #17b86b;
+      --red: #f15137;
+      --image-filter: contrast(1);
+      --shadow: 0 12px 42px rgba(31, 43, 59, 0.09), 0 3px 12px rgba(31, 43, 59, 0.06);
+      color-scheme: light;
+      font-family: "Avenir Next", "SF Pro Display", "Segoe UI", sans-serif;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      width: 100%;
+      height: 100%;
+      margin: 0;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--ink);
+    }
+
+    button,
+    input {
+      font: inherit;
+    }
+
+    button {
+      appearance: none;
+      border: 0;
+      background: transparent;
+      color: inherit;
+      cursor: pointer;
+    }
+
+    button:disabled {
+      cursor: not-allowed;
+      opacity: 0.36;
+    }
+
+    button.is-active:disabled {
+      opacity: 1;
+    }
+
+    .app {
+      position: relative;
+      width: 100vw;
+      height: 100dvh;
+      min-height: 520px;
+      background:
+        radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.92), rgba(247, 249, 251, 0.5) 34%, rgba(238, 242, 246, 0.72) 100%),
+        linear-gradient(180deg, #fbfcfd, #f1f4f7);
+      isolation: isolate;
+    }
+
+    .app::before,
+    .app::after {
+      position: absolute;
+      inset: 76px 0 58px;
+      z-index: -2;
+      pointer-events: none;
+      content: "";
+    }
+
+    .app::before {
+      background-image:
+        linear-gradient(to right, var(--line-soft) 1px, transparent 1px),
+        linear-gradient(to bottom, var(--line-soft) 1px, transparent 1px);
+      background-size: 25% 100%, 100% 18%;
+      mask-image: linear-gradient(90deg, transparent, #000 13%, #000 87%, transparent);
+      opacity: 0.72;
+    }
+
+    .app::after {
+      background:
+        radial-gradient(ellipse 56% 120% at 50% 50%, transparent 49.7%, var(--line) 50%, transparent 50.3%),
+        radial-gradient(ellipse 40% 120% at 50% 50%, transparent 49.7%, var(--line) 50%, transparent 50.3%),
+        radial-gradient(ellipse 24% 120% at 50% 50%, transparent 49.7%, var(--line) 50%, transparent 50.3%),
+        radial-gradient(ellipse 72% 120% at 50% 50%, transparent 49.7%, var(--line) 50%, transparent 50.3%),
+        linear-gradient(to bottom, transparent 49.92%, var(--line) 50%, transparent 50.08%);
+      opacity: 0.58;
+    }
+
+    .viewer {
+      position: absolute;
+      inset: 76px 0 58px;
+      z-index: -1;
+      opacity: 0;
+      transition: opacity 180ms ease;
+      filter: var(--image-filter);
+    }
+
+    .viewer.is-visible {
+      z-index: 0;
+      opacity: 1;
+    }
+
+    .raw-view {
+      position: absolute;
+      inset: 76px 0 58px;
+      z-index: 0;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 28px;
+      background:
+        linear-gradient(45deg, rgba(24, 32, 43, 0.035) 25%, transparent 25% 75%, rgba(24, 32, 43, 0.035) 75%),
+        linear-gradient(45deg, rgba(24, 32, 43, 0.035) 25%, transparent 25% 75%, rgba(24, 32, 43, 0.035) 75%);
+      background-position: 0 0, 12px 12px;
+      background-size: 24px 24px;
+    }
+
+    .raw-view.is-visible {
+      display: flex;
+    }
+
+    .raw-view img {
+      width: 100%;
+      height: 100%;
+      object-fit: contain;
+      filter: var(--image-filter) drop-shadow(0 18px 44px rgba(31, 43, 59, 0.13));
+    }
+
+    .topbar {
+      position: absolute;
+      inset: 0 0 auto;
+      z-index: 10;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 76px;
+      padding: 0 clamp(22px, 3.3vw, 48px);
+      border-bottom: 1px solid rgba(24, 32, 43, 0.055);
+      background: linear-gradient(180deg, rgba(255, 255, 255, 0.7), rgba(255, 255, 255, 0.28));
+      backdrop-filter: blur(20px);
+    }
+
+    .brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 14px;
+      font-weight: 680;
+      letter-spacing: 0;
+      font-size: 21px;
+    }
+
+    .brand-mark {
+      display: grid;
+      place-items: center;
+      width: 40px;
+      height: 40px;
+      color: #242d38;
+      border: 1px solid rgba(36, 45, 56, 0.14);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: 0 6px 18px rgba(31, 43, 59, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.86);
+    }
+
+    .brand-mark svg {
+      width: 28px;
+      height: 28px;
+    }
+
+    .status-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .badge,
+    .meta {
+      display: inline-flex;
+      align-items: center;
+      min-height: 32px;
+      padding: 0 14px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 999px;
+      background: var(--glass);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 560;
+      line-height: 1;
+      backdrop-filter: blur(16px);
+    }
+
+    .meta {
+      color: var(--muted);
+      opacity: 0;
+      transform: translateY(-4px);
+      transition: opacity 160ms ease, transform 160ms ease;
+    }
+
+    .has-image .meta {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .meta.is-warning {
+      border-color: rgba(198, 127, 0, 0.24);
+      background: rgba(255, 248, 233, 0.78);
+      color: #9b6a00;
+    }
+
+    .dot {
+      width: 12px;
+      height: 12px;
+      margin-right: 10px;
+      border-radius: 50%;
+      background: var(--green);
+      box-shadow: 0 0 0 4px rgba(23, 184, 107, 0.11);
+    }
+
+    .language-toggle {
+      display: inline-flex;
+      align-items: center;
+      height: 32px;
+      padding: 3px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 999px;
+      background: var(--glass);
+      box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.88);
+      backdrop-filter: blur(16px);
+    }
+
+    .language-toggle button {
+      min-width: 34px;
+      height: 24px;
+      padding: 0 9px;
+      border-radius: 999px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 760;
+      line-height: 1;
+    }
+
+    .language-toggle button.is-active {
+      background: rgba(23, 184, 107, 0.11);
+      color: #0ea35f;
+    }
+
+    .about-button {
+      position: absolute;
+      right: clamp(18px, 3vw, 42px);
+      bottom: 44px;
+      z-index: 14;
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 36px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 50%;
+      background: rgba(255, 255, 255, 0.82);
+      color: #4c5663;
+      font-size: 14px;
+      font-weight: 780;
+      line-height: 1;
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(18px) saturate(150%);
+    }
+
+    .about-button:hover,
+    .about-button:focus-visible {
+      color: var(--ink);
+      border-color: rgba(24, 32, 43, 0.18);
+      outline: 0;
+    }
+
+    .about-panel {
+      position: absolute;
+      right: clamp(18px, 3vw, 42px);
+      bottom: 92px;
+      z-index: 22;
+      display: none;
+      width: min(320px, calc(100vw - 32px));
+      padding: 16px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.92);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(22px) saturate(160%);
+    }
+
+    .about-panel.is-visible {
+      display: grid;
+      gap: 10px;
+    }
+
+    .about-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+    }
+
+    .about-head strong {
+      font-size: 16px;
+      font-weight: 780;
+    }
+
+    .about-panel p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 560;
+      line-height: 1.45;
+    }
+
+    .about-panel a {
+      color: var(--ink);
+      font-weight: 720;
+      text-decoration: none;
+    }
+
+    .degrees {
+      position: absolute;
+      inset: 76px 0 58px;
+      z-index: -1;
+      pointer-events: none;
+      color: #a4adba;
+      font-size: 14px;
+      font-weight: 520;
+    }
+
+    .degree {
+      position: absolute;
+    }
+
+    .degree.top {
+      top: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .degree.left {
+      top: 50%;
+      left: 18px;
+      transform: translateY(-50%);
+    }
+
+    .degree.right {
+      top: 50%;
+      right: 18px;
+      transform: translateY(-50%);
+    }
+
+    .degree.bottom {
+      bottom: -8px;
+      left: 50%;
+      transform: translateX(-50%);
+    }
+
+    .drop-stage {
+      position: absolute;
+      inset: 76px 0 58px;
+      z-index: 3;
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      transition: opacity 180ms ease, visibility 180ms ease;
+    }
+
+    .has-image .drop-stage {
+      visibility: hidden;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .drop-target {
+      position: relative;
+      display: grid;
+      justify-items: center;
+      width: min(34vw, 460px);
+      min-width: 330px;
+      height: min(44vh, 410px);
+      min-height: 292px;
+      padding-top: 56px;
+      outline: 0;
+    }
+
+    .drop-target::before {
+      position: absolute;
+      inset: 0;
+      content: "";
+      background:
+        linear-gradient(var(--ink), var(--ink)) left top / 17px 2px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) left top / 2px 17px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) right top / 17px 2px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) right top / 2px 17px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) left bottom / 17px 2px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) left bottom / 2px 17px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) right bottom / 17px 2px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) right bottom / 2px 17px no-repeat;
+      opacity: 0.92;
+      transition: transform 160ms ease, opacity 160ms ease;
+    }
+
+    .drop-target.is-dragging::before,
+    .drop-target:focus-visible::before {
+      transform: scale(1.025);
+      opacity: 1;
+    }
+
+    .hero-icon {
+      position: relative;
+      width: 108px;
+      height: 108px;
+      margin-bottom: 4px;
+      color: #34404e;
+    }
+
+    .hero-icon svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      stroke-width: 1.35;
+    }
+
+    .spark {
+      position: absolute;
+      color: var(--green);
+      font-size: 23px;
+      font-weight: 300;
+      line-height: 1;
+    }
+
+    .spark.one {
+      left: 1px;
+      top: 52px;
+    }
+
+    .spark.two {
+      left: 25px;
+      top: 78px;
+    }
+
+    .drop-title {
+      margin: 0 0 12px;
+      font-size: clamp(20px, 1.55vw, 24px);
+      font-weight: 560;
+      letter-spacing: 0;
+    }
+
+    .drop-formats {
+      margin: 0 0 24px;
+      color: var(--muted);
+      font-size: 14px;
+      font-weight: 520;
+    }
+
+    .quick-actions {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      flex-wrap: wrap;
+    }
+
+    .project-library {
+      display: none;
+      width: min(420px, 82vw);
+      margin-top: 22px;
+      gap: 8px;
+    }
+
+    .project-library.is-visible {
+      display: grid;
+    }
+
+    .project-library-title {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 720;
+      text-align: center;
+    }
+
+    .project-card {
+      display: grid;
+      grid-template-columns: 72px 1fr;
+      align-items: center;
+      gap: 10px;
+      width: 100%;
+      padding: 8px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.66);
+      color: var(--ink);
+      text-align: left;
+      box-shadow: 0 10px 28px rgba(31, 43, 59, 0.08);
+      backdrop-filter: blur(16px);
+    }
+
+    .project-card img {
+      width: 72px;
+      height: 44px;
+      border-radius: 6px;
+      object-fit: cover;
+      background: rgba(24, 32, 43, 0.05);
+    }
+
+    .project-card strong,
+    .project-card span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .project-card strong {
+      font-size: 13px;
+      font-weight: 760;
+    }
+
+    .project-card span {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 620;
+    }
+
+    .upload-button {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      min-width: 128px;
+      height: 50px;
+      border: 1px solid rgba(24, 32, 43, 0.12);
+      border-radius: 8px;
+      background: var(--glass-strong);
+      box-shadow: 0 14px 34px rgba(31, 43, 59, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      color: var(--ink);
+      font-size: 16px;
+      font-weight: 560;
+      backdrop-filter: blur(18px);
+      transition: transform 140ms ease, box-shadow 140ms ease, border-color 140ms ease;
+    }
+
+    .upload-button.is-primary {
+      border-color: rgba(23, 184, 107, 0.26);
+      background: rgba(23, 184, 107, 0.1);
+      color: #0ea35f;
+      font-weight: 680;
+    }
+
+    .upload-button svg {
+      color: var(--green);
+    }
+
+    .upload-button:hover,
+    .upload-button:focus-visible {
+      border-color: rgba(23, 184, 107, 0.38);
+      box-shadow: 0 18px 40px rgba(31, 43, 59, 0.1), 0 0 0 4px rgba(23, 184, 107, 0.09);
+      transform: translateY(-1px);
+      outline: 0;
+    }
+
+    .quick-ai-button {
+      min-width: 136px;
+      color: #4c5663;
+    }
+
+    .toolbar {
+      position: absolute;
+      left: 50%;
+      bottom: 32px;
+      z-index: 12;
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      width: max-content;
+      max-width: calc(100vw - 28px);
+      height: 56px;
+      padding: 0 8px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(22px) saturate(160%);
+      transform: translateX(-50%);
+      transition: opacity 160ms ease, transform 180ms ease;
+      will-change: opacity, transform;
+    }
+
+    .tool-group {
+      display: flex;
+      align-items: center;
+      gap: 3px;
+      height: 42px;
+      padding: 0 5px;
+      border: 1px solid rgba(24, 32, 43, 0.055);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.32);
+    }
+
+    .toolbar.is-hidden {
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, calc(100% + 22px));
+    }
+
+    .tool,
+    .tool-button {
+      position: relative;
+      display: grid;
+      place-items: center;
+      width: 36px;
+      height: 34px;
+      border-radius: 8px;
+      color: #4c5663;
+      transition: background 140ms ease, color 140ms ease, transform 140ms ease;
+    }
+
+    .tool svg,
+    .tool-button svg {
+      width: 22px;
+      height: 22px;
+      stroke-width: 1.65;
+    }
+
+    .tool-button::after {
+      position: absolute;
+      left: 50%;
+      bottom: calc(100% + 12px);
+      z-index: 30;
+      padding: 7px 9px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.94);
+      box-shadow: 0 10px 28px rgba(31, 43, 59, 0.14);
+      color: var(--ink);
+      content: attr(data-tooltip);
+      font-size: 12px;
+      font-weight: 560;
+      line-height: 1;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 4px);
+      transition: opacity 120ms ease, transform 120ms ease;
+      white-space: nowrap;
+    }
+
+    .tool-button:not(:disabled):hover::after,
+    .tool-button:not(:disabled):focus-visible::after {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .tool-button:not(:disabled):hover,
+    .tool-button:not(:disabled):focus-visible {
+      background: rgba(24, 32, 43, 0.055);
+      color: var(--ink);
+      outline: 0;
+      transform: translateY(-1px);
+    }
+
+    .tool-button.is-active {
+      color: #0ea35f;
+      background: rgba(23, 184, 107, 0.08);
+    }
+
+    .tool-button.is-danger {
+      color: var(--red);
+    }
+
+    .fov-panel {
+      position: absolute;
+      left: 50%;
+      bottom: 96px;
+      z-index: 13;
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      width: min(330px, calc(100vw - 32px));
+      height: 48px;
+      padding: 0 14px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.84);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 8px);
+      transition: opacity 150ms ease, transform 150ms ease;
+      backdrop-filter: blur(22px) saturate(160%);
+    }
+
+    .fov-panel.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0);
+    }
+
+    .fov-label,
+    .fov-value {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 620;
+      line-height: 1;
+      white-space: nowrap;
+    }
+
+    .fov-value {
+      min-width: 34px;
+      color: var(--ink);
+      text-align: right;
+    }
+
+    .fov-slider {
+      flex: 1;
+      accent-color: var(--green);
+    }
+
+    .ai-panel {
+      position: absolute;
+      left: var(--ai-panel-left, 50%);
+      bottom: var(--ai-panel-bottom, 104px);
+      z-index: 14;
+      display: grid;
+      gap: 12px;
+      width: min(360px, calc(100vw - 32px));
+      padding: 14px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.86);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 8px);
+      transition: opacity 150ms ease, transform 150ms ease;
+      backdrop-filter: blur(22px) saturate(160%);
+    }
+
+    .ai-panel.is-visible {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translate(-50%, 0);
+    }
+
+    .ai-panel-head {
+      display: grid;
+      gap: 4px;
+    }
+
+    .ai-panel-head strong {
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 760;
+      line-height: 1.2;
+    }
+
+    .ai-panel-head span {
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 560;
+      line-height: 1.4;
+    }
+
+    .ai-tabs,
+    .ai-presets,
+    .ai-suggestions,
+    .ai-actions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .ai-settings {
+      display: grid;
+      gap: 8px;
+      padding: 10px;
+      border: 1px solid rgba(24, 32, 43, 0.08);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.48);
+    }
+
+    .ai-settings-toggle {
+      display: inline-flex;
+      align-items: center;
+      justify-content: space-between;
+      width: 100%;
+      color: #4c5663;
+      font-size: 12px;
+      font-weight: 720;
+    }
+
+    .ai-settings-grid {
+      display: none;
+      gap: 7px;
+    }
+
+    .ai-settings.is-open .ai-settings-grid {
+      display: grid;
+    }
+
+    .ai-field {
+      display: grid;
+      gap: 4px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 680;
+    }
+
+    .ai-field input {
+      width: 100%;
+      height: 34px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      padding: 0 10px;
+      background: rgba(255, 255, 255, 0.7);
+      color: var(--ink);
+      outline: 0;
+    }
+
+    .ai-field input:focus {
+      border-color: rgba(23, 184, 107, 0.36);
+      box-shadow: 0 0 0 4px rgba(23, 184, 107, 0.08);
+    }
+
+    .ai-mode-hint {
+      margin: -3px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 560;
+      line-height: 1.35;
+    }
+
+    .ai-tab,
+    .ai-preset,
+    .ai-suggestion,
+    .ai-action {
+      min-height: 32px;
+      padding: 0 10px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.58);
+      color: #4c5663;
+      font-size: 12px;
+      font-weight: 620;
+    }
+
+    .ai-tab.is-active,
+    .ai-preset:hover,
+    .ai-preset:focus-visible,
+    .ai-suggestion:hover,
+    .ai-suggestion:focus-visible,
+    .ai-action.primary {
+      border-color: rgba(23, 184, 107, 0.26);
+      background: rgba(23, 184, 107, 0.1);
+      color: #0ea35f;
+    }
+
+    .ai-suggestions:empty {
+      display: none;
+    }
+
+    .ai-tab:disabled,
+    .ai-action:disabled {
+      cursor: not-allowed;
+      opacity: 0.38;
+    }
+
+    .ai-prompt {
+      width: 100%;
+      min-height: 88px;
+      resize: vertical;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      padding: 10px 11px;
+      background: rgba(255, 255, 255, 0.66);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.45;
+      outline: 0;
+    }
+
+    .ai-prompt:focus {
+      border-color: rgba(23, 184, 107, 0.36);
+      box-shadow: 0 0 0 4px rgba(23, 184, 107, 0.08);
+    }
+
+    .ai-preview {
+      display: none;
+      width: 100%;
+      max-height: 128px;
+      object-fit: cover;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      background: rgba(24, 32, 43, 0.04);
+    }
+
+    .ai-preview.is-visible {
+      display: block;
+    }
+
+    .explore-frame {
+      position: absolute;
+      left: 50%;
+      top: 50%;
+      z-index: 9;
+      display: grid;
+      place-items: center;
+      width: min(34vw, 420px);
+      min-width: 280px;
+      height: min(30vh, 260px);
+      min-height: 190px;
+      opacity: 0;
+      pointer-events: none;
+      visibility: hidden;
+      transform: translate(-50%, -50%) scale(0.98);
+      transition: opacity 150ms ease, transform 150ms ease, visibility 150ms ease;
+    }
+
+    .is-exploring .explore-frame {
+      opacity: 1;
+      visibility: visible;
+      transform: translate(-50%, -50%) scale(1);
+    }
+
+    .explore-frame::before {
+      position: absolute;
+      inset: 0;
+      content: "";
+      background:
+        linear-gradient(var(--ink), var(--ink)) left top / 18px 2px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) left top / 2px 18px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) right top / 18px 2px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) right top / 2px 18px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) left bottom / 18px 2px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) left bottom / 2px 18px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) right bottom / 18px 2px no-repeat,
+        linear-gradient(var(--ink), var(--ink)) right bottom / 2px 18px no-repeat;
+      opacity: 0.84;
+    }
+
+    .explore-frame-copy {
+      display: grid;
+      gap: 5px;
+      padding: 9px 12px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 10px 28px rgba(31, 43, 59, 0.1);
+      text-align: center;
+      backdrop-filter: blur(18px);
+    }
+
+    .explore-frame-copy span {
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    .explore-frame-copy strong {
+      color: var(--ink);
+      font-size: 13px;
+      font-weight: 720;
+      line-height: 1;
+    }
+
+    .explore-panel,
+    .guide-card {
+      position: absolute;
+      right: clamp(18px, 3vw, 42px);
+      z-index: 15;
+      display: none;
+      width: min(360px, calc(100vw - 32px));
+      padding: 14px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.88);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(22px) saturate(160%);
+    }
+
+    .explore-panel {
+      bottom: 104px;
+      gap: 10px;
+    }
+
+    .explore-panel.is-visible,
+    .guide-card.is-visible {
+      display: grid;
+    }
+
+    .explore-head {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .explore-title {
+      display: grid;
+      gap: 3px;
+    }
+
+    .explore-title strong,
+    .guide-card strong {
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 760;
+      line-height: 1.2;
+    }
+
+    .explore-title span,
+    .guide-card p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 560;
+      line-height: 1.45;
+    }
+
+    .explore-close {
+      display: grid;
+      place-items: center;
+      width: 28px;
+      height: 28px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      color: #87909d;
+      font-size: 16px;
+    }
+
+    .explore-prompt {
+      width: 100%;
+      min-height: 74px;
+      resize: vertical;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      padding: 10px 11px;
+      background: rgba(255, 255, 255, 0.68);
+      color: var(--ink);
+      font: inherit;
+      font-size: 13px;
+      line-height: 1.45;
+      outline: 0;
+    }
+
+    .explore-prompt:focus {
+      border-color: rgba(23, 184, 107, 0.36);
+      box-shadow: 0 0 0 4px rgba(23, 184, 107, 0.08);
+    }
+
+    .explore-suggestions {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 6px;
+    }
+
+    .explore-kind,
+    .explore-aspect {
+      display: flex;
+      gap: 8px;
+      flex-wrap: wrap;
+    }
+
+    .explore-kind-note {
+      margin: -2px 0 0;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 620;
+      line-height: 1.45;
+    }
+
+    .explore-aspect {
+      display: none;
+    }
+
+    .explore-panel.is-image-kind .explore-aspect {
+      display: flex;
+    }
+
+    .explore-kind label,
+    .explore-aspect label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 32px;
+      padding: 0 10px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.58);
+      color: #4c5663;
+      font-size: 12px;
+      font-weight: 650;
+      cursor: pointer;
+    }
+
+    .explore-kind input,
+    .explore-aspect input {
+      accent-color: var(--green);
+    }
+
+    .explore-suggestion,
+    .explore-action {
+      min-height: 32px;
+      padding: 0 10px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.58);
+      color: #4c5663;
+      font-size: 12px;
+      font-weight: 650;
+    }
+
+    .explore-action.primary,
+    .explore-suggestion:hover,
+    .explore-suggestion:focus-visible {
+      border-color: rgba(23, 184, 107, 0.26);
+      background: rgba(23, 184, 107, 0.1);
+      color: #0ea35f;
+    }
+
+    .explore-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 7px;
+    }
+
+    .explore-status {
+      margin: -2px 0 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 650;
+      line-height: 1.35;
+    }
+
+    .explore-pill {
+      position: absolute;
+      right: clamp(18px, 3vw, 42px);
+      bottom: 104px;
+      z-index: 16;
+      display: none;
+      min-height: 34px;
+      padding: 0 12px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.72);
+      box-shadow: var(--shadow);
+      color: #4c5663;
+      font-size: 12px;
+      font-weight: 760;
+      backdrop-filter: blur(18px) saturate(150%);
+    }
+
+    .explore-pill.is-visible {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .explore-panel.is-collapsed {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .guide-card {
+      top: 92px;
+      gap: 6px;
+      width: min(320px, calc(100vw - 32px));
+    }
+
+    .portal-layer {
+      position: absolute;
+      inset: 76px 0 58px;
+      z-index: 10;
+      pointer-events: none;
+    }
+
+    .portal-card {
+      position: absolute;
+      display: grid;
+      grid-template-columns: 58px 1fr;
+      gap: 8px;
+      width: 190px;
+      min-height: 58px;
+      padding: 7px;
+      border: 1px solid rgba(24, 32, 43, 0.12);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.82);
+      box-shadow: var(--shadow);
+      color: var(--ink);
+      text-align: left;
+      pointer-events: auto;
+      transform: translate(-50%, -50%);
+      backdrop-filter: blur(18px) saturate(150%);
+    }
+
+    .portal-card img {
+      width: 58px;
+      height: 44px;
+      object-fit: cover;
+      border-radius: 7px;
+      background: rgba(24, 32, 43, 0.06);
+    }
+
+    .portal-card strong,
+    .portal-card span {
+      display: block;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+
+    .portal-card strong {
+      font-size: 12px;
+      font-weight: 760;
+    }
+
+    .portal-card span {
+      margin-top: 3px;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 650;
+    }
+
+    .portal-card[data-status="pending"] {
+      border-color: rgba(23, 184, 107, 0.28);
+    }
+
+    .portal-card.is-fresh {
+      border-color: rgba(23, 184, 107, 0.42);
+      animation: portal-ready 900ms ease;
+    }
+
+    .portal-card[data-status="failed"] {
+      border-color: rgba(241, 81, 55, 0.32);
+    }
+
+    .portal-mini-actions {
+      grid-column: 1 / -1;
+      display: flex;
+      gap: 6px;
+    }
+
+    .portal-mini-actions button {
+      min-height: 26px;
+      padding: 0 8px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 7px;
+      background: rgba(255, 255, 255, 0.62);
+      color: #4c5663;
+      font-size: 11px;
+      font-weight: 700;
+    }
+
+    .back-scene {
+      position: absolute;
+      left: 50%;
+      top: 92px;
+      z-index: 16;
+      display: none;
+      min-height: 34px;
+      padding: 0 12px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 999px;
+      background: rgba(255, 255, 255, 0.76);
+      box-shadow: var(--shadow);
+      color: #4c5663;
+      font-size: 12px;
+      font-weight: 760;
+      transform: translateX(-50%);
+      backdrop-filter: blur(18px) saturate(150%);
+    }
+
+    .back-scene.is-visible {
+      display: inline-flex;
+      align-items: center;
+    }
+
+    .tour-map-panel,
+    .portal-preview {
+      position: absolute;
+      right: clamp(18px, 3vw, 42px);
+      bottom: 104px;
+      z-index: 18;
+      display: none;
+      width: min(420px, calc(100vw - 32px));
+      max-height: min(560px, calc(100dvh - 150px));
+      padding: 14px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(22px) saturate(160%);
+    }
+
+    .tour-map-panel.is-visible,
+    .portal-preview.is-visible {
+      display: grid;
+      gap: 10px;
+    }
+
+    .tour-map-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+
+    .tour-map-head strong {
+      font-size: 15px;
+      font-weight: 780;
+    }
+
+    .tour-map-actions {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: flex-end;
+      gap: 7px;
+    }
+
+    .portal-preview img {
+      width: 100%;
+      max-height: 320px;
+      object-fit: contain;
+      border-radius: 8px;
+      background: rgba(24, 32, 43, 0.05);
+    }
+
+    .node-rail {
+      position: absolute;
+      left: 50%;
+      bottom: 100px;
+      z-index: 11;
+      display: none;
+      align-items: center;
+      gap: 8px;
+      width: min(620px, calc(100vw - 32px));
+      transform: translateX(-50%);
+      transition: width 160ms ease, opacity 160ms ease;
+      pointer-events: none;
+    }
+
+    .node-rail.is-visible {
+      display: flex;
+    }
+
+    .ai-panel.is-visible ~ .node-rail,
+    .explore-panel.is-visible ~ .node-rail {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .node-rail.is-collapsed {
+      width: max-content;
+    }
+
+    .node-rail.is-collapsed .node-list,
+    .node-rail.is-collapsed .node-export,
+    .node-rail.is-collapsed .node-close {
+      display: none;
+    }
+
+    .node-rail-label {
+      flex: 0 0 auto;
+      display: inline-flex;
+      align-items: center;
+      height: 38px;
+      padding: 0 12px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 10px 26px rgba(31, 43, 59, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      color: #4c5663;
+      font-size: 12px;
+      font-weight: 760;
+      white-space: nowrap;
+      backdrop-filter: blur(18px) saturate(150%);
+      pointer-events: auto;
+      cursor: pointer;
+    }
+
+    .node-list {
+      display: flex;
+      flex: 1;
+      gap: 7px;
+      overflow-x: auto;
+      padding: 2px;
+      scrollbar-width: none;
+      pointer-events: auto;
+    }
+
+    .node-list::-webkit-scrollbar {
+      display: none;
+    }
+
+    .node-card,
+    .node-export,
+    .node-close {
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.78);
+      box-shadow: 0 10px 26px rgba(31, 43, 59, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      backdrop-filter: blur(18px) saturate(150%);
+      pointer-events: auto;
+    }
+
+    .node-card {
+      position: relative;
+      flex: 0 0 auto;
+      width: 88px;
+      height: 56px;
+      overflow: visible;
+      padding: 0;
+    }
+
+    .node-card:not(:first-child) {
+      margin-left: 10px;
+    }
+
+    .node-card:not(:first-child)::before {
+      position: absolute;
+      left: -14px;
+      top: 50%;
+      width: 14px;
+      height: 1px;
+      background: rgba(24, 32, 43, 0.18);
+      content: "";
+    }
+
+    .node-card.is-active {
+      border-color: rgba(23, 184, 107, 0.42);
+      box-shadow: 0 0 0 4px rgba(23, 184, 107, 0.09), 0 10px 26px rgba(31, 43, 59, 0.09);
+    }
+
+    .node-card.is-flashing {
+      animation: node-ready 900ms ease;
+    }
+
+    .node-card img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      border-radius: 8px;
+    }
+
+    .node-card span {
+      position: absolute;
+      left: 6px;
+      right: 6px;
+      bottom: 5px;
+      overflow: hidden;
+      color: #fff;
+      font-size: 10px;
+      font-weight: 700;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.7);
+      white-space: nowrap;
+    }
+
+    .node-card::after {
+      position: absolute;
+      top: 5px;
+      right: 5px;
+      padding: 2px 5px;
+      border-radius: 999px;
+      background: rgba(24, 32, 43, 0.66);
+      color: #fff;
+      font-size: 9px;
+      font-weight: 700;
+      content: attr(data-status-label);
+    }
+
+    .node-card[data-status="ready"]::after {
+      background: rgba(23, 184, 107, 0.78);
+    }
+
+    .node-card[data-status="failed"]::after {
+      background: rgba(241, 81, 55, 0.78);
+    }
+
+    .node-export {
+      height: 38px;
+      padding: 0 12px;
+      color: #4c5663;
+      font-size: 12px;
+      font-weight: 700;
+      white-space: nowrap;
+    }
+
+    .node-close {
+      display: grid;
+      place-items: center;
+      width: 38px;
+      height: 38px;
+      color: #87909d;
+      font-size: 18px;
+      line-height: 1;
+    }
+
+    .node-close:hover,
+    .node-close:focus-visible,
+    .node-export:not(:disabled):hover,
+    .node-export:not(:disabled):focus-visible {
+      color: #0ea35f;
+      border-color: rgba(23, 184, 107, 0.28);
+      outline: 0;
+    }
+
+    .export-preview {
+      position: absolute;
+      left: 50%;
+      bottom: 148px;
+      z-index: 18;
+      display: none;
+      width: min(360px, calc(100vw - 32px));
+      padding: 14px;
+      border: 1px solid rgba(24, 32, 43, 0.11);
+      border-radius: 10px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      transform: translateX(-50%);
+      backdrop-filter: blur(22px) saturate(160%);
+    }
+
+    .export-preview.is-visible {
+      display: grid;
+      gap: 10px;
+    }
+
+    .export-preview h2 {
+      margin: 0;
+      font-size: 16px;
+      font-weight: 760;
+    }
+
+    .export-preview p {
+      margin: 0;
+      color: var(--muted);
+      font-size: 12px;
+      font-weight: 560;
+      line-height: 1.45;
+    }
+
+    .export-preview-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 7px;
+    }
+
+    .tool-button.is-capturing {
+      color: var(--green);
+      background: rgba(23, 184, 107, 0.1);
+      pointer-events: none;
+    }
+
+    .tool-button.is-flashing {
+      animation: shot-flash 520ms ease;
+    }
+
+    .divider {
+      width: 1px;
+      height: 26px;
+      margin: 0 7px;
+      background: rgba(24, 32, 43, 0.11);
+    }
+
+    .toast {
+      position: absolute;
+      left: 50%;
+      bottom: 136px;
+      z-index: 20;
+      max-width: min(520px, calc(100vw - 32px));
+      padding: 12px 16px;
+      border: 1px solid rgba(24, 32, 43, 0.1);
+      border-radius: 8px;
+      background: rgba(255, 255, 255, 0.9);
+      box-shadow: 0 12px 36px rgba(31, 43, 59, 0.12);
+      color: var(--ink);
+      font-size: 14px;
+      font-weight: 560;
+      opacity: 0;
+      pointer-events: none;
+      transform: translate(-50%, 8px);
+      transition: opacity 160ms ease, transform 160ms ease;
+      backdrop-filter: blur(18px);
+    }
+
+    .toast.is-visible {
+      opacity: 1;
+      transform: translate(-50%, 0);
+    }
+
+    .loading {
+      position: absolute;
+      inset: 0;
+      z-index: 30;
+      display: none;
+      place-items: center;
+      background: rgba(247, 249, 251, 0.58);
+      backdrop-filter: blur(10px);
+    }
+
+    .loading.is-visible {
+      display: grid;
+    }
+
+    .loader {
+      width: 38px;
+      height: 38px;
+      border: 2px solid rgba(24, 32, 43, 0.13);
+      border-top-color: var(--green);
+      border-radius: 50%;
+      animation: spin 800ms linear infinite;
+    }
+
+    .file-input {
+      position: fixed;
+      width: 1px;
+      height: 1px;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .pnlm-container {
+      background: #f7f9fb;
+    }
+
+    .pnlm-load-box,
+    .pnlm-load-button,
+    .pnlm-panorama-info,
+    .pnlm-about-msg {
+      display: none !important;
+    }
+
+    @keyframes spin {
+      to {
+        transform: rotate(360deg);
+      }
+    }
+
+    @keyframes shot-flash {
+      0%,
+      100% {
+        box-shadow: none;
+      }
+
+      42% {
+        box-shadow: 0 0 0 7px rgba(23, 184, 107, 0.13);
+      }
+    }
+
+    @keyframes node-ready {
+      0%,
+      100% {
+        box-shadow: 0 10px 26px rgba(31, 43, 59, 0.09), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+      }
+
+      45% {
+        box-shadow: 0 0 0 7px rgba(23, 184, 107, 0.16), 0 14px 34px rgba(31, 43, 59, 0.14);
+      }
+    }
+
+    @keyframes portal-ready {
+      0%,
+      100% {
+        box-shadow: var(--shadow);
+      }
+
+      45% {
+        box-shadow: 0 0 0 7px rgba(23, 184, 107, 0.16), 0 14px 34px rgba(31, 43, 59, 0.14);
+      }
+    }
+
+    @media (max-width: 760px) {
+      .app {
+        min-height: 540px;
+      }
+
+      .app::before,
+      .app::after,
+      .viewer,
+      .raw-view,
+      .drop-stage,
+      .degrees {
+        inset: 70px 0 126px;
+      }
+
+      .topbar {
+        height: 70px;
+        padding: 0 14px;
+      }
+
+      .brand {
+        gap: 10px;
+        font-size: 19px;
+      }
+
+      .brand-mark {
+        width: 34px;
+        height: 34px;
+      }
+
+      .about-button {
+        right: 14px;
+        bottom: 112px;
+      }
+
+      #imageMeta {
+        display: none;
+      }
+
+      .about-panel {
+        right: 14px;
+        bottom: 164px;
+      }
+
+      .language-toggle {
+        height: 32px;
+      }
+
+      .language-toggle button {
+        min-width: 30px;
+        padding: 0 7px;
+        font-size: 10px;
+      }
+
+      .view-status {
+        display: none;
+      }
+
+      .badge {
+        justify-content: center;
+        width: 32px;
+        min-height: 32px;
+        padding: 0;
+        font-size: 0;
+      }
+
+      .dot {
+        margin-right: 0;
+      }
+
+      .drop-target {
+        width: min(78vw, 420px);
+        min-width: 0;
+        height: 320px;
+        min-height: 0;
+        padding-top: 58px;
+      }
+
+      .hero-icon {
+        width: 92px;
+        height: 92px;
+      }
+
+      .drop-title {
+        font-size: 20px;
+      }
+
+      .drop-formats {
+        margin-bottom: 22px;
+        font-size: 14px;
+      }
+
+      .quick-actions {
+        gap: 8px;
+      }
+
+      .upload-button {
+        min-width: 120px;
+        height: 48px;
+        font-size: 16px;
+      }
+
+      .toolbar {
+        left: 10px;
+        right: 10px;
+        bottom: calc(10px + env(safe-area-inset-bottom));
+        flex-wrap: wrap;
+        align-content: center;
+        width: auto;
+        max-width: none;
+        height: auto;
+        min-height: 86px;
+        justify-content: center;
+        padding: 6px;
+        gap: 5px;
+        transform: none;
+      }
+
+      .toolbar.is-hidden {
+        transform: translateY(calc(100% + 22px));
+      }
+
+      .tool-group {
+        flex: 0 1 auto;
+        gap: 1px;
+        height: 36px;
+        padding: 0 3px;
+      }
+
+      .tool-button {
+        width: 31px;
+        height: 32px;
+      }
+
+      .tool-button svg {
+        width: 18px;
+        height: 18px;
+      }
+
+      .tool-button::after {
+        display: none;
+      }
+
+      .divider {
+        margin: 0 3px;
+      }
+
+      .ai-panel {
+        bottom: var(--ai-panel-bottom, 126px);
+        width: calc(100vw - 24px);
+        max-height: calc(100dvh - 166px);
+        overflow: auto;
+      }
+
+      .explore-panel,
+      .guide-card {
+        right: 12px;
+        width: calc(100vw - 24px);
+      }
+
+      .explore-panel {
+        bottom: 126px;
+        max-height: calc(100dvh - 166px);
+        overflow: auto;
+      }
+
+      .guide-card {
+        top: 82px;
+      }
+
+      .node-rail {
+        bottom: 126px;
+        width: calc(100vw - 24px);
+      }
+
+      .node-rail-label {
+        display: none;
+      }
+
+      .node-card {
+        width: 74px;
+        height: 48px;
+      }
+
+      .node-export {
+        height: 34px;
+        padding: 0 9px;
+        font-size: 11px;
+      }
+
+      .node-close {
+        width: 34px;
+        height: 34px;
+      }
+
+      .export-preview {
+        bottom: 154px;
+        width: calc(100vw - 24px);
+      }
+
+      .fov-panel {
+        bottom: 126px;
+        width: calc(100vw - 24px);
+      }
+
+      .tour-map-panel,
+      .portal-preview {
+        right: 12px;
+        bottom: 126px;
+        width: calc(100vw - 24px);
+        max-height: calc(100dvh - 166px);
+        overflow: auto;
+      }
+    }
+  </style>
+</head>
+<body>
+  <main class="app" id="app">
+    <header class="topbar">
+      <div class="brand" aria-label="PanoMap AI">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M6.2 20.8 16 15.4l9.8 5.4L16 26.1 6.2 20.8Z" fill="#f1f4f7" stroke="currentColor" stroke-width="1.7"></path>
+            <path d="M10.4 18.5 16 11.2l5.6 7.3" stroke="currentColor" stroke-width="1.7"></path>
+            <circle cx="16" cy="15.5" r="4.1" fill="#fff" stroke="currentColor" stroke-width="1.7"></circle>
+            <circle cx="16" cy="15.5" r="1.35" fill="currentColor" stroke="none"></circle>
+            <path d="M16 7.2v2.1M16 21.7v2.1M8.4 15.5h2.1M21.5 15.5h2.1" stroke="currentColor" stroke-width="1.7"></path>
+          </svg>
+        </span>
+        <span>PanoMap AI</span>
+      </div>
+      <div class="status-group">
+        <span class="meta view-status" id="viewStatus">校正视图</span>
+        <span class="meta" id="imageMeta">4096 x 2048</span>
+        <div class="language-toggle" role="group" aria-label="语言切换">
+          <button class="is-active" id="langZhButton" type="button" data-lang="zh">中</button>
+          <button id="langEnButton" type="button" data-lang="en">EN</button>
+        </div>
+        <span class="badge"><span class="dot" aria-hidden="true"></span>AI READY</span>
+      </div>
+    </header>
+
+    <button class="about-button" id="aboutButton" type="button" aria-label="关于 PanoMap AI">i</button>
+
+    <section class="about-panel" id="aboutPanel" aria-label="关于 PanoMap AI">
+      <div class="about-head">
+        <strong id="aboutTitle">关于 PanoMap AI</strong>
+        <button class="explore-close" id="aboutCloseButton" type="button" aria-label="关闭关于">×</button>
+      </div>
+      <p id="aboutBody">一个 AI 全景地图与空间探索工具。</p>
+      <p><span id="aboutAuthorLabel">作者</span>：<strong>Double</strong></p>
+      <p><span id="aboutContactLabel">联系</span>：<a href="mailto:double_tea@foxmail.com">double_tea@foxmail.com</a></p>
+    </section>
+
+    <div class="degrees" aria-hidden="true">
+      <span class="degree top">90°</span>
+      <span class="degree left">0°</span>
+      <span class="degree right">180°</span>
+      <span class="degree bottom">-90°</span>
+    </div>
+
+    <section class="drop-stage" id="dropStage">
+      <div class="drop-target" id="dropTarget" role="button" tabindex="0" aria-label="上传全景图片">
+        <div class="hero-icon" aria-hidden="true">
+          <svg viewBox="0 0 128 128" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="56" cy="52" r="36"></circle>
+            <path d="M20 52h72"></path>
+            <path d="M56 16c12 10 18 22 18 36s-6 26-18 36"></path>
+            <path d="M56 16C44 26 38 38 38 52s6 26 18 36"></path>
+            <path d="M28 30c8 5 17 7 28 7s20-2 28-7"></path>
+            <path d="M28 74c8-5 17-7 28-7 8 0 15 1 22 4"></path>
+            <rect x="60" y="42" width="52" height="42" rx="6"></rect>
+            <path d="m68 73 14-14 14 14"></path>
+            <path d="m91 67 8-8 8 8"></path>
+            <circle cx="98" cy="54" r="4"></circle>
+            <path d="M64 95v18"></path>
+            <path d="m54 104 10 10 10-10"></path>
+          </svg>
+          <span class="spark one">+</span>
+          <span class="spark two">+</span>
+        </div>
+        <h1 class="drop-title" id="dropTitle">拖入全景图片</h1>
+        <p class="drop-formats">JPG PNG WebP</p>
+        <div class="quick-actions">
+          <button class="upload-button is-primary" id="uploadButton" type="button">
+            <svg viewBox="0 0 24 24" width="26" height="26" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M12 3v12"></path>
+              <path d="m7 8 5-5 5 5"></path>
+              <path d="M5 15v4a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-4"></path>
+            </svg>
+            上传全景
+          </button>
+          <button class="upload-button quick-ai-button" id="quickAiButton" type="button">AI 生成全景</button>
+        </div>
+        <div class="project-library" id="projectLibrary" aria-label="继续导览项目">
+          <span class="project-library-title">继续导览项目</span>
+        </div>
+      </div>
+    </section>
+
+    <div class="viewer" id="viewer" aria-label="球面全景视图"></div>
+    <div class="raw-view" id="rawView" aria-label="原始全景图片预览">
+      <img id="rawImage" alt="原始全景图片">
+    </div>
+
+    <div class="explore-frame" id="exploreFrame" aria-hidden="true">
+    </div>
+
+    <nav class="toolbar" aria-label="全景控制">
+      <div class="tool-group" aria-label="视图">
+        <button class="tool-button is-active" id="correctedButton" type="button" title="校正视图 (1)" data-tooltip="校正视图" aria-label="校正视图" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 5c3.5 1.4 10.5 1.4 14 0"></path>
+            <path d="M5 19c3.5-1.4 10.5-1.4 14 0"></path>
+            <path d="M5 5c1.4 3.5 1.4 10.5 0 14"></path>
+            <path d="M19 5c-1.4 3.5-1.4 10.5 0 14"></path>
+            <path d="M8.4 12h7.2"></path>
+            <path d="m13.4 9.8 2.2 2.2-2.2 2.2"></path>
+          </svg>
+        </button>
+        <button class="tool-button" id="immersiveButton" type="button" title="沉浸视图 (2)" data-tooltip="沉浸视图" aria-label="沉浸视图" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="9"></circle>
+            <path d="M3 12h18"></path>
+            <path d="M12 3a13 13 0 0 1 0 18"></path>
+            <path d="M12 3a13 13 0 0 0 0 18"></path>
+            <path d="M5.8 6.4c1.6.8 3.7 1.2 6.2 1.2s4.6-.4 6.2-1.2"></path>
+            <path d="M5.8 17.6c1.6-.8 3.7-1.2 6.2-1.2s4.6.4 6.2 1.2"></path>
+          </svg>
+        </button>
+        <button class="tool-button" id="rawButton" type="button" title="原图视图 (3)" data-tooltip="原图视图" aria-label="原图视图" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <rect x="3" y="5" width="18" height="14" rx="2"></rect>
+            <circle cx="8" cy="10" r="1.6"></circle>
+            <path d="m21 15-5.2-5.2a2 2 0 0 0-2.8 0L5 18"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="tool-group" aria-label="增强">
+        <button class="tool-button" id="monoButton" type="button" title="单色模式 (M)" data-tooltip="单色模式" aria-label="单色模式" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="8"></circle>
+            <path d="M12 4v16"></path>
+            <path d="M12 6a6 6 0 0 1 0 12"></path>
+          </svg>
+        </button>
+        <button class="tool-button" id="enhanceButton" type="button" title="清晰增强 (H)" data-tooltip="清晰增强" aria-label="清晰增强" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 17V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2z"></path>
+            <path d="M8 15V9"></path>
+            <path d="M8 12h3"></path>
+            <path d="M11 15V9"></path>
+            <path d="M14 9h2.3a2 2 0 0 1 0 4H14V9z"></path>
+            <path d="M14 13v2"></path>
+          </svg>
+        </button>
+      </div>
+      <div class="tool-group" aria-label="AI">
+        <button class="tool-button" id="aiButton" type="button" title="创作工具 (A)" data-tooltip="创作工具" aria-label="创作工具">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M12 3l1.5 5 5 1.5-5 1.5-1.5 5-1.5-5-5-1.5 5-1.5z"></path>
+            <path d="M19 15l.7 2.3L22 18l-2.3.7L19 21l-.7-2.3L16 18l2.3-.7z"></path>
+            <path d="M5 14l.6 1.9L7.5 16.5l-1.9.6L5 19l-.6-1.9-1.9-.6 1.9-.6z"></path>
+          </svg>
+        </button>
+        <button class="tool-button" id="exploreButton" type="button" title="创建入口" data-tooltip="创建入口" aria-label="创建空间入口" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M4 20 9 4l4 11 7 5-16 0z"></path>
+            <path d="m9 4 4 11"></path>
+          </svg>
+        </button>
+        <button class="tool-button" id="portalToggleButton" type="button" title="空间入口" data-tooltip="空间入口" aria-label="空间入口" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M5 12h14"></path>
+            <path d="M12 5v14"></path>
+            <circle cx="12" cy="12" r="7"></circle>
+          </svg>
+        </button>
+        <button class="tool-button" id="tourMapButton" type="button" title="导览地图" data-tooltip="导览地图" aria-label="导览地图" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 6h8"></path>
+            <path d="M8 12h8"></path>
+            <path d="M8 18h8"></path>
+            <circle cx="4" cy="6" r="1"></circle>
+            <circle cx="4" cy="12" r="1"></circle>
+            <circle cx="4" cy="18" r="1"></circle>
+          </svg>
+        </button>
+      </div>
+      <div class="tool-group" aria-label="操作">
+        <button class="tool-button" id="shotButton" type="button" title="截图 (S)" data-tooltip="截图" aria-label="截图" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M14.5 5 13 3H8L6.5 5H4a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2z"></path>
+            <circle cx="12" cy="12" r="3.5"></circle>
+          </svg>
+        </button>
+        <button class="tool-button" id="resetButton" type="button" title="重置视角 (R)" data-tooltip="重置视角" aria-label="重置视角" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 12a9 9 0 1 0 3-6.7"></path>
+            <path d="M3 4v5h5"></path>
+          </svg>
+        </button>
+        <button class="tool-button" id="fullscreenButton" type="button" title="全屏 (F)" data-tooltip="全屏" aria-label="全屏" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M8 3H3v5"></path>
+            <path d="M16 3h5v5"></path>
+            <path d="M8 21H3v-5"></path>
+            <path d="M16 21h5v-5"></path>
+            <path d="M3 3l6 6"></path>
+            <path d="M21 3l-6 6"></path>
+            <path d="M3 21l6-6"></path>
+            <path d="M21 21l-6-6"></path>
+          </svg>
+        </button>
+        <button class="tool-button is-danger" id="clearButton" type="button" title="清空 (C)" data-tooltip="清空" aria-label="清空图片" disabled>
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M3 6h18"></path>
+            <path d="M8 6V4h8v2"></path>
+            <path d="M19 6 18 20H6L5 6"></path>
+            <path d="M10 11v5"></path>
+            <path d="M14 11v5"></path>
+          </svg>
+        </button>
+      </div>
+    </nav>
+
+    <div class="fov-panel" id="fovPanel" aria-label="视角宽度微调">
+      <span class="fov-label" id="fovLabel">校正视图</span>
+      <input class="fov-slider" id="fovSlider" type="range" min="60" max="98" step="1" value="88" aria-label="视角宽度">
+      <span class="fov-value" id="fovValue">88°</span>
+    </div>
+
+    <section class="ai-panel" id="aiPanel" aria-label="创作工具">
+      <div class="ai-panel-head">
+        <strong>创作工具</strong>
+        <span>做图、修图和生成素材；不会创建画面内入口。</span>
+      </div>
+      <div class="ai-tabs" role="tablist" aria-label="AI 模式">
+        <button class="ai-tab is-active" data-ai-mode="generate" type="button">生成全景</button>
+        <button class="ai-tab" data-ai-mode="redraw" type="button">视角成片</button>
+        <button class="ai-tab" data-ai-mode="clarify" type="button">视角增强</button>
+        <button class="ai-tab" data-ai-mode="patch" type="button">区域回写</button>
+      </div>
+      <p class="ai-mode-hint" id="aiModeHint">描述你想生成的 360° 场景</p>
+      <div class="ai-presets" id="aiPresets" aria-label="Prompt 快捷词">
+        <button class="ai-preset" data-preset="photoreal" type="button">写实</button>
+        <button class="ai-preset" data-preset="interior" type="button">室内</button>
+        <button class="ai-preset" data-preset="architecture" type="button">建筑</button>
+        <button class="ai-preset" data-preset="night" type="button">夜景</button>
+        <button class="ai-preset" data-preset="clarify" type="button">高清细节</button>
+      </div>
+      <div class="ai-suggestions" id="aiSuggestions" aria-label="入口建议"></div>
+      <textarea class="ai-prompt" id="aiPrompt" rows="3" placeholder="例如：现代酒店大堂，清晨自然光，写实，适合 360° 全景"></textarea>
+      <img class="ai-preview" id="aiPreviewImage" alt="AI 结果预览">
+      <div class="ai-actions">
+        <button class="ai-action primary" id="aiRunButton" type="button">生成</button>
+        <button class="ai-action" id="aiDownloadButton" type="button" disabled>下载结果</button>
+        <button class="ai-action" id="aiCopyButton" type="button" disabled>复制结果</button>
+      </div>
+    </section>
+
+    <section class="explore-panel" id="explorePanel" aria-label="创建空间入口">
+      <div class="explore-head">
+        <div class="explore-title">
+          <strong>创建空间入口</strong>
+          <span>拖动画面，让取景框对准想进入的建筑或区域。</span>
+        </div>
+        <button class="explore-close" id="exploreCloseButton" type="button" aria-label="关闭创建入口">×</button>
+      </div>
+      <div class="explore-suggestions" id="exploreSuggestions" aria-label="入口建议"></div>
+      <div class="explore-kind" aria-label="生成类型">
+        <label><input id="exploreKindPanorama" name="exploreKind" type="radio" value="panorama" checked> 360 子场景</label>
+        <label><input id="exploreKindImage" name="exploreKind" type="radio" value="image"> 区域图像</label>
+      </div>
+      <p class="explore-kind-note">360 子场景会生成可进入的新全景；区域图像只生成当前区域图片，不切换场景。</p>
+      <div class="explore-aspect" id="exploreAspectGroup" aria-label="视角图比例">
+        <label><input id="exploreAspect16x9" name="exploreAspect" type="radio" value="3072x1728" checked> 16:9</label>
+        <label><input id="exploreAspect4x3" name="exploreAspect" type="radio" value="2560x1920"> 4:3</label>
+        <label><input id="exploreAspect3x2" name="exploreAspect" type="radio" value="3072x2048"> 3:2</label>
+      </div>
+      <textarea class="explore-prompt" id="explorePrompt" rows="3" placeholder="例如：进入这栋玻璃楼的一层大厅"></textarea>
+      <p class="explore-status" id="exploreStatus" role="status" aria-live="polite">准备创建</p>
+      <div class="explore-actions">
+        <button class="explore-action" id="exploreAnalyzeButton" type="button">智能建议</button>
+        <button class="explore-action primary" id="exploreRunButton" type="button">创建入口</button>
+      </div>
+    </section>
+
+    <div class="portal-layer" id="portalLayer" aria-label="空间入口"></div>
+    <button class="back-scene" id="backSceneButton" type="button">返回上一场景</button>
+    <button class="explore-pill" id="explorePill" type="button">入口生成中</button>
+
+    <aside class="guide-card" id="guideCard" aria-label="导览卡片">
+      <strong id="guideTitle">导览提示</strong>
+      <p id="guideStory">进入节点后，这里会显示空间背景与下一步建议。</p>
+    </aside>
+
+    <section class="tour-map-panel" id="tourMapPanel" aria-label="导览地图">
+      <div class="tour-map-head">
+        <strong>导览地图</strong>
+        <button class="explore-close" id="tourMapCloseButton" type="button" aria-label="关闭导览地图">×</button>
+      </div>
+      <div class="node-list" id="nodeList"></div>
+      <div class="tour-map-actions">
+        <button class="ai-action" id="tourClearButton" type="button">清空本地导览数据</button>
+        <button class="ai-action primary" id="tourExportButton" type="button" disabled>导出导览</button>
+      </div>
+    </section>
+
+    <section class="portal-preview" id="portalPreview" aria-label="视角图预览">
+      <button class="explore-close" id="portalPreviewCloseButton" type="button" aria-label="关闭视角图预览">×</button>
+      <img id="portalPreviewImage" alt="视角图预览">
+      <div class="export-preview-actions">
+        <button class="ai-action" id="portalPreviewDownloadButton" type="button">下载</button>
+        <button class="ai-action primary" id="portalPreviewCopyButton" type="button">复制</button>
+      </div>
+    </section>
+
+    <section class="export-preview" id="tourExportPreview" aria-label="导出导览预览">
+      <h2>导出导览</h2>
+      <p id="tourExportSummary">将导出当前已完成的空间节点。</p>
+      <div class="export-preview-actions">
+        <button class="ai-action" id="tourExportCancelButton" type="button">取消</button>
+        <button class="ai-action primary" id="tourExportConfirmButton" type="button">导出 HTML</button>
+      </div>
+    </section>
+
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <div class="loading" id="loading" aria-label="正在加载">
+      <div class="loader"></div>
+    </div>
+    <input class="file-input" id="fileInput" type="file" accept="image/jpeg,image/png,image/webp">
+  </main>
+
+  <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"></script>
+  <script>
+    const app = document.getElementById('app');
+    const fileInput = document.getElementById('fileInput');
+    const uploadButton = document.getElementById('uploadButton');
+    const quickAiButton = document.getElementById('quickAiButton');
+    const dropTarget = document.getElementById('dropTarget');
+    const dropTitle = document.getElementById('dropTitle');
+    const projectLibrary = document.getElementById('projectLibrary');
+    const viewerEl = document.getElementById('viewer');
+    const rawView = document.getElementById('rawView');
+    const rawImage = document.getElementById('rawImage');
+    const exploreFrame = document.getElementById('exploreFrame');
+    const viewStatus = document.getElementById('viewStatus');
+    const imageMeta = document.getElementById('imageMeta');
+    const langZhButton = document.getElementById('langZhButton');
+    const langEnButton = document.getElementById('langEnButton');
+    const aboutButton = document.getElementById('aboutButton');
+    const aboutPanel = document.getElementById('aboutPanel');
+    const aboutCloseButton = document.getElementById('aboutCloseButton');
+    const aboutTitle = document.getElementById('aboutTitle');
+    const aboutBody = document.getElementById('aboutBody');
+    const aboutAuthorLabel = document.getElementById('aboutAuthorLabel');
+    const aboutContactLabel = document.getElementById('aboutContactLabel');
+    const loading = document.getElementById('loading');
+    const toast = document.getElementById('toast');
+    const toolbar = document.querySelector('.toolbar');
+    const fovPanel = document.getElementById('fovPanel');
+    const fovLabel = document.getElementById('fovLabel');
+    const fovSlider = document.getElementById('fovSlider');
+    const fovValue = document.getElementById('fovValue');
+    const aiButton = document.getElementById('aiButton');
+    const exploreButton = document.getElementById('exploreButton');
+    const portalToggleButton = document.getElementById('portalToggleButton');
+    const tourMapButton = document.getElementById('tourMapButton');
+    const aiPanel = document.getElementById('aiPanel');
+    const aiPrompt = document.getElementById('aiPrompt');
+    const aiPresets = document.getElementById('aiPresets');
+    const aiModeHint = document.getElementById('aiModeHint');
+    const aiSuggestions = document.getElementById('aiSuggestions');
+    const aiRunButton = document.getElementById('aiRunButton');
+    const aiDownloadButton = document.getElementById('aiDownloadButton');
+    const aiCopyButton = document.getElementById('aiCopyButton');
+    const aiPreviewImage = document.getElementById('aiPreviewImage');
+    const explorePanel = document.getElementById('explorePanel');
+    const exploreCloseButton = document.getElementById('exploreCloseButton');
+    const exploreSuggestions = document.getElementById('exploreSuggestions');
+    const explorePrompt = document.getElementById('explorePrompt');
+    const exploreAnalyzeButton = document.getElementById('exploreAnalyzeButton');
+    const exploreRunButton = document.getElementById('exploreRunButton');
+    const exploreKindPanorama = document.getElementById('exploreKindPanorama');
+    const exploreKindImage = document.getElementById('exploreKindImage');
+    const exploreAspectInputs = Array.from(document.querySelectorAll('[name="exploreAspect"]'));
+    const exploreStatus = document.getElementById('exploreStatus');
+    const portalLayer = document.getElementById('portalLayer');
+    const backSceneButton = document.getElementById('backSceneButton');
+    const explorePill = document.getElementById('explorePill');
+    const guideCard = document.getElementById('guideCard');
+    const guideTitle = document.getElementById('guideTitle');
+    const guideStory = document.getElementById('guideStory');
+    const nodeList = document.getElementById('nodeList');
+    const tourExportButton = document.getElementById('tourExportButton');
+    const tourMapPanel = document.getElementById('tourMapPanel');
+    const tourMapCloseButton = document.getElementById('tourMapCloseButton');
+    const tourClearButton = document.getElementById('tourClearButton');
+    const portalPreview = document.getElementById('portalPreview');
+    const portalPreviewCloseButton = document.getElementById('portalPreviewCloseButton');
+    const portalPreviewImage = document.getElementById('portalPreviewImage');
+    const portalPreviewDownloadButton = document.getElementById('portalPreviewDownloadButton');
+    const portalPreviewCopyButton = document.getElementById('portalPreviewCopyButton');
+    const tourExportPreview = document.getElementById('tourExportPreview');
+    const tourExportSummary = document.getElementById('tourExportSummary');
+    const tourExportCancelButton = document.getElementById('tourExportCancelButton');
+    const tourExportConfirmButton = document.getElementById('tourExportConfirmButton');
+    const aiModeButtons = Array.from(document.querySelectorAll('[data-ai-mode]'));
+    const aiPresetButtons = Array.from(document.querySelectorAll('[data-preset]'));
+    const correctedButton = document.getElementById('correctedButton');
+    const immersiveButton = document.getElementById('immersiveButton');
+    const rawButton = document.getElementById('rawButton');
+    const monoButton = document.getElementById('monoButton');
+    const enhanceButton = document.getElementById('enhanceButton');
+    const shotButton = document.getElementById('shotButton');
+    const resetButton = document.getElementById('resetButton');
+    const fullscreenButton = document.getElementById('fullscreenButton');
+    const clearButton = document.getElementById('clearButton');
+    const controls = [correctedButton, immersiveButton, rawButton, monoButton, enhanceButton, exploreButton, portalToggleButton, tourMapButton, shotButton, resetButton, fullscreenButton, clearButton];
+    const WORKER_AI_SERVICE_BASE_URL = 'https://panoviewer-ai-worker.double-teatu.workers.dev';
+    const LANGUAGE_STORAGE = 'panomap-ai.language';
+    const I18N = {
+      zh: {
+        dropTitle: '拖入全景图片',
+        uploadPanorama: '上传全景',
+        aiGeneratePanorama: 'AI 生成全景',
+        continueProjects: '继续导览项目',
+        viewCorrected: '校正视图',
+        viewImmersive: '沉浸视图',
+        viewRaw: '原图视图',
+        monoMode: '单色模式',
+        clarityBoost: '清晰增强',
+        createTool: '创作工具',
+        createPortal: '创建入口',
+        portal: '空间入口',
+        tourMap: '导览地图',
+        screenshot: '截图',
+        resetView: '重置视角',
+        fullscreen: '全屏',
+        clear: '清空',
+        current: '当前',
+        enabled: '已开启',
+        disabled: '已关闭',
+        shown: '已显示',
+        hidden: '已隐藏',
+        opened: '已打开',
+        closed: '已关闭',
+        nonStandardRatio: '非标准比例',
+        ratioWarningTitle: '当前图片可能不是标准 2:1 全景图',
+        aboutTitle: '关于 PanoMap AI',
+        aboutBody: '一个 AI 全景地图与空间探索工具。',
+        aboutAuthor: '作者',
+        aboutContact: '联系',
+        closeAbout: '关闭关于',
+        aiPanelTitle: '创作工具',
+        aiPanelDesc: '做图、修图和生成素材；不会创建画面内入口。',
+        aiModes: {
+          generate: { label: '生成全景', action: '生成', hint: '描述你想生成的 360° 场景', placeholder: '例如：现代酒店大堂，清晨自然光，写实，适合 360° 全景' },
+          redraw: { label: '视角成片', action: '生成', hint: '描述当前视角要生成成什么样的正常比例图片', placeholder: '例如：保留构图，增强玻璃幕墙细节，减少模糊' },
+          clarify: { label: '视角清晰化', action: '清晰化', hint: '直接增强当前视角；补充要求可选', placeholder: '可选：例如保留画风，提升窗外细节' },
+          patch: { label: '实验回写', action: '回写', hint: '按描述生成当前区域，再回写到原全景', placeholder: '例如：把当前区域改成更清晰的夜景建筑入口' },
+          explore: { label: '探索', action: '探索', hint: '想进入哪里？将按当前画面生成新的空间节点', placeholder: '例如：进入左侧玻璃大楼大厅，生成建筑内部 360° 全景' }
+        },
+        presetLabel: { photoreal: '写实', interior: '室内', architecture: '建筑', night: '夜景', clarify: '清晰化' },
+        presetPrompt: {
+          photoreal: '写实摄影，自然光，高细节',
+          interior: '现代室内，干净空间构图',
+          architecture: '建筑摄影，垂直线条稳定，材质细节清晰',
+          night: '夜景，城市灯光，曝光均衡',
+          clarify: '细节更清晰，边缘更干净，减少模糊'
+        },
+        exploreTitle: '创建空间入口',
+        exploreDesc: '拖动画面，让取景框对准想进入的建筑或区域。',
+        kindPanorama: '360 子场景',
+        kindImage: '区域图像',
+        kindNote: '360 子场景会生成可进入的新全景；区域图像只生成当前区域图片，不切换场景。',
+        explorePlaceholder: '例如：进入这栋玻璃楼的一层大厅',
+        statusReady: '准备创建',
+        smartSuggest: '智能建议',
+        creating: '创建中...',
+        analyzing: '分析中...',
+        generatedSuggestions: '已生成建议',
+        analyzeFailed: '分析失败',
+        generated: '已生成',
+        generationFailed: '生成失败',
+        canceled: '已取消',
+        generating: '生成中...',
+        sameViewPending: '当前视角已有入口生成中...',
+        pendingStory: '生成中，可继续浏览当前全景。',
+        guideTitle: '导览提示',
+        guideStory: '进入节点后，这里会显示空间背景与下一步建议。',
+        guideFallback: '拖动画面对准目标区域，获取智能建议后创建空间入口。',
+        next: '下一步',
+        backScene: '返回上一场景',
+        explorePill: '入口生成中',
+        clearLocalTour: '清空本地导览数据',
+        exportTour: '导出导览',
+        exportTitle: '导出导览',
+        exportSummaryIdle: '将导出当前已完成的空间节点。',
+        cancel: '取消',
+        retry: '重试',
+        exportHtml: '导出 HTML',
+        rootPanorama: '根全景',
+        nodeImage: '图片',
+        nodePanorama: '全景',
+        nodeReady: '完成',
+        nodeFailed: '失败',
+        nodePending: '生成中',
+        rootStory: '导览起点',
+        originalPanorama: '原始全景',
+        entriesCount: '个入口',
+        defaultSuggestions: ['进入这里', '靠近看看', '走向亮处'],
+        promptGuard: '保留用户原始语言；如果用户使用中文，请输出中文提示词；title、story、landmark、nextSuggestions 必须使用中文；避免英文招牌、英文海报、英文路牌和可读英文；不要生成英文标识、英文海报或英文路牌；如必须出现文字，使用中文或模糊不可读文字。',
+        panoPromptSuffix: '等矩形 360 度全景图，2:1 画幅比例，水平无缝衔接，无边框',
+        styleContinuity: '保持原图摄影风格，保持同一时间、光线、色彩、镜头质感，保持建筑材质与环境连续性，只扩展当前框选建筑/区域的内部或邻近空间，不改变画风，除非用户明确要求。',
+        styleProfilePrefix: '需要保留的风格画像',
+        enterSelectedAreaPrompt: '从当前画面进入选中的建筑或区域，扩展为沉浸式室内或邻近空间',
+        clarifyInstruction: '提升清晰度，保持构图不变。',
+        newSpaceStory: '从当前视角进入一个新的空间。',
+        defaultAnalyzePrompt: '基于当前视角，找出最值得进入的建筑或区域',
+        toasts: {
+          needView: '请先载入全景并进入校正或沉浸视图',
+          suggestionReady: '已生成入口建议',
+          aiLoaded: 'AI 全景已载入',
+          viewClarified: '视角已清晰化',
+          viewRendered: '视角成片已生成',
+          enteringScene: '正在进入全景节点',
+          enteredScene: '已进入全景节点',
+          openingImage: '正在打开视角图',
+          creatingPortal: '正在创建空间入口',
+          portalPending: '入口生成中 · 可继续浏览',
+          portalReady: '空间入口已生成完成',
+          unsupported: '不支持的图片格式',
+          ratioWarning: '这张图片可能不是标准 2:1 全景图',
+          loadFailed: '图片加载失败',
+          promptRequired: '请输入 Prompt',
+          explorePromptRequired: '请输入想进入的区域',
+          aiFailed: 'AI 请求失败',
+          aiUnavailable: '内置 AI 服务暂不可用',
+          clipboardUnavailable: '当前浏览器无法写入剪贴板',
+          aiCopied: 'AI 结果已复制到剪贴板',
+          noExportNodes: '没有可导出的导览节点',
+          tourCleared: '本地导览数据已清空',
+          tourExported: '导览 HTML 已导出',
+          patchFailed: '全景回写失败',
+          patched: 'AI 结果已实验回写到全景',
+          screenshotUnavailable: '当前浏览器无法导出截图',
+          fullscreenUnavailable: '当前浏览器不支持全屏',
+          enterFullscreenFailed: '当前浏览器无法进入全屏',
+          analyzeFailed: '视角分析失败',
+          createFailed: '创建入口失败',
+          returnFailed: '返回失败',
+          restoreFailed: '导览缓存恢复失败',
+          tourRestored: '已恢复导览',
+          tourNotFound: '找不到这个导览',
+          localStopped: '刷新后本地生成已停止',
+          captureCopied: '{label}截图已下载并复制到剪贴板',
+          captureDownloaded: '{label}截图已下载，当前浏览器无法写入剪贴板',
+          exportSummary: '将导出 {count} 个已完成节点，pending / failed 节点不会进入 HTML。'
+        },
+        export: { title: 'PanoMap AI 导览', back: '返回上一场景', imageAlt: '视角图预览', viewImage: '视角图', enterPanorama: '进入全景', credit: '由 PanoMap AI 创建' }
+      },
+      en: {
+        dropTitle: 'Drop panorama image',
+        uploadPanorama: 'Upload',
+        aiGeneratePanorama: 'AI Panorama',
+        continueProjects: 'Continue tours',
+        viewCorrected: 'Corrected View',
+        viewImmersive: 'Immersive View',
+        viewRaw: 'Original View',
+        monoMode: 'Monochrome',
+        clarityBoost: 'Clarity Boost',
+        createTool: 'Create',
+        createPortal: 'Create Portal',
+        portal: 'Portals',
+        tourMap: 'Tour Map',
+        screenshot: 'Capture',
+        resetView: 'Reset View',
+        fullscreen: 'Fullscreen',
+        clear: 'Clear',
+        current: 'Current',
+        enabled: 'On',
+        disabled: 'Off',
+        shown: 'Shown',
+        hidden: 'Hidden',
+        opened: 'Open',
+        closed: 'Closed',
+        nonStandardRatio: 'Non-standard ratio',
+        ratioWarningTitle: 'This image may not be a standard 2:1 panorama',
+        aboutTitle: 'About PanoMap AI',
+        aboutBody: 'An AI-powered panorama map and spatial exploration tool.',
+        aboutAuthor: 'Author',
+        aboutContact: 'Contact',
+        closeAbout: 'Close about',
+        aiPanelTitle: 'Create',
+        aiPanelDesc: 'Generate, refine, or prepare assets without creating in-scene portals.',
+        aiModes: {
+          generate: { label: 'Generate Panorama', action: 'Generate', hint: 'Describe the 360° scene you want to create', placeholder: 'Example: modern hotel lobby, morning natural light, realistic, 360 panorama' },
+          redraw: { label: 'View Render', action: 'Generate', hint: 'Describe the normal-aspect image you want from the current view', placeholder: 'Example: keep the framing, sharpen glass facade details, reduce blur' },
+          clarify: { label: 'View Enhance', action: 'Enhance', hint: 'Enhance the current view; extra instructions are optional', placeholder: 'Optional: keep the style and improve window detail' },
+          patch: { label: 'Experimental Patch', action: 'Patch', hint: 'Generate the current area, then patch it back into the panorama', placeholder: 'Example: make this area a sharper night-time building entrance' },
+          explore: { label: 'Explore', action: 'Explore', hint: 'Where do you want to go? A new spatial node will be generated from this view', placeholder: 'Example: enter the lobby of the glass tower on the left as a 360 panorama' }
+        },
+        presetLabel: { photoreal: 'Realistic', interior: 'Interior', architecture: 'Architecture', night: 'Night', clarify: 'Clarify' },
+        presetPrompt: {
+          photoreal: 'realistic photography, natural light, high detail',
+          interior: 'modern interior, clean spatial composition',
+          architecture: 'architectural photography, stable verticals, clear material detail',
+          night: 'night scene, city lights, balanced exposure',
+          clarify: 'sharper detail, cleaner edges, reduced blur'
+        },
+        exploreTitle: 'Create Portal',
+        exploreDesc: 'Drag the view so the framing box points at the building or area you want to enter.',
+        kindPanorama: '360 Subscene',
+        kindImage: 'Area Image',
+        kindNote: '360 Subscene creates an enterable panorama; Area Image creates a still image without switching scenes.',
+        explorePlaceholder: 'Example: enter the first-floor lobby of this glass building',
+        statusReady: 'Ready',
+        smartSuggest: 'Suggest',
+        creating: 'Creating...',
+        analyzing: 'Analyzing...',
+        generatedSuggestions: 'Suggestions ready',
+        analyzeFailed: 'Analysis failed',
+        generated: 'Generated',
+        generationFailed: 'Generation failed',
+        canceled: 'Canceled',
+        generating: 'Generating...',
+        sameViewPending: 'This view already has a portal generating...',
+        pendingStory: 'Generating in the background. You can keep browsing.',
+        guideTitle: 'Guide Note',
+        guideStory: 'After entering a node, spatial context and next-step suggestions appear here.',
+        guideFallback: 'Frame the target area, get suggestions, then create a spatial portal.',
+        next: 'Next',
+        backScene: 'Back to previous scene',
+        explorePill: 'Portal generating',
+        clearLocalTour: 'Clear local tour data',
+        exportTour: 'Export Tour',
+        exportTitle: 'Export Tour',
+        exportSummaryIdle: 'Export the completed spatial nodes in this project.',
+        cancel: 'Cancel',
+        retry: 'Retry',
+        exportHtml: 'Export HTML',
+        rootPanorama: 'Root panorama',
+        nodeImage: 'Image',
+        nodePanorama: 'Panorama',
+        nodeReady: 'Ready',
+        nodeFailed: 'Failed',
+        nodePending: 'Generating',
+        rootStory: 'Tour starting point',
+        originalPanorama: 'Original panorama',
+        entriesCount: 'entries',
+        defaultSuggestions: ['Enter here', 'Move closer', 'Go toward the light'],
+        promptGuard: 'Preserve the user language. If the user writes in English, output English visual prompts. Avoid readable foreign text, signs, posters, or road signs unless explicitly requested; if text must appear, match the user language or make it softly unreadable.',
+        panoPromptSuffix: 'equirectangular 360 panorama, 2:1 aspect ratio, seamless horizontal wrap, no border',
+        styleContinuity: 'Preserve the source photography style, same time of day, light, color, lens feel, building materials, and environmental continuity. Only extend the selected building or nearby area. Do not change the visual style unless the user explicitly asks.',
+        styleProfilePrefix: 'Style profile to preserve',
+        enterSelectedAreaPrompt: 'Enter the selected building or area from the current view, expanding it into an immersive interior or nearby space',
+        clarifyInstruction: 'Improve clarity and preserve the same composition.',
+        newSpaceStory: 'Enter a new space from the current view.',
+        defaultAnalyzePrompt: 'Find the most interesting building or area to enter from the current view',
+        toasts: {
+          needView: 'Load a panorama and use Corrected or Immersive View first',
+          suggestionReady: 'Portal suggestions ready',
+          aiLoaded: 'AI panorama loaded',
+          viewClarified: 'View enhanced',
+          viewRendered: 'View image generated',
+          enteringScene: 'Entering panorama node',
+          enteredScene: 'Entered panorama node',
+          openingImage: 'Opening view image',
+          creatingPortal: 'Creating spatial portal',
+          portalPending: 'Portal generating · keep browsing',
+          portalReady: 'Spatial portal is ready',
+          unsupported: 'Unsupported image format',
+          ratioWarning: 'This image may not be a standard 2:1 panorama',
+          loadFailed: 'Image failed to load',
+          promptRequired: 'Enter a prompt',
+          explorePromptRequired: 'Describe the area you want to enter',
+          aiFailed: 'AI request failed',
+          aiUnavailable: 'Built-in AI service is unavailable',
+          clipboardUnavailable: 'Clipboard write is unavailable',
+          aiCopied: 'AI result copied',
+          noExportNodes: 'No completed tour nodes to export',
+          tourCleared: 'Local tour data cleared',
+          tourExported: 'Tour HTML exported',
+          patchFailed: 'Panorama patch failed',
+          patched: 'AI result patched back into panorama',
+          screenshotUnavailable: 'This browser cannot export the capture',
+          fullscreenUnavailable: 'Fullscreen is not supported in this browser',
+          enterFullscreenFailed: 'This browser cannot enter fullscreen',
+          analyzeFailed: 'View analysis failed',
+          createFailed: 'Create portal failed',
+          returnFailed: 'Return failed',
+          restoreFailed: 'Tour cache restore failed',
+          tourRestored: 'Tour restored',
+          tourNotFound: 'Tour not found',
+          localStopped: 'Local generation stopped after refresh',
+          captureCopied: '{label} capture downloaded and copied',
+          captureDownloaded: '{label} capture downloaded; clipboard write is unavailable',
+          exportSummary: 'Export {count} completed nodes. Pending / failed nodes are excluded.'
+        },
+        export: { title: 'PanoMap AI Tour', back: 'Back to previous scene', imageAlt: 'View image preview', viewImage: 'View Image', enterPanorama: 'Enter Panorama', credit: 'Created with PanoMap AI' }
+      }
+    };
+    let currentLanguage = localStorage.getItem(LANGUAGE_STORAGE) === 'en' ? 'en' : 'zh';
+    const LANGUAGE_PROMPT_GUARD = I18N.zh.promptGuard;
+    const PANO_PROMPT_SUFFIX = I18N.zh.panoPromptSuffix;
+    const PROJECT_DB_NAME = 'panomap-ai-tour';
+    const PROJECT_DB_VERSION = 1;
+    const ROOT_NODE_ID = 'root';
+    const aiPresetText = I18N.zh.presetPrompt;
+    const aiModeCopy = I18N.zh.aiModes;
+    const viewModes = {
+      corrected: { label: '校正视图', slug: 'corrected', hfov: 88, bounds: [60, 98] },
+      immersive: { label: '沉浸视图', slug: 'immersive', hfov: 100, bounds: [50, 120] },
+      raw: { label: '原图视图', slug: 'original' }
+    };
+    const customHfov = {
+      corrected: viewModes.corrected.hfov,
+      immersive: viewModes.immersive.hfov
+    };
+
+    let viewer = null;
+    let imageUrl = '';
+    let sourceFile = null;
+    let activeMode = 'corrected';
+    let monoMode = false;
+    let enhanceMode = false;
+    let ratioWarning = false;
+    let toastTimer = 0;
+    let dragStart = null;
+    let toolbarShowTimer = 0;
+    let longPressTimer = 0;
+    let fovLongPressOpened = false;
+    let aiMode = 'generate';
+    let aiResultDataUrl = '';
+    let tourNodes = [];
+    let currentProjectId = '';
+    let currentNodeId = ROOT_NODE_ID;
+    let navigationStack = [];
+    let portalsVisible = true;
+    let activeExploreNodeId = '';
+    let canceledNodeIds = new Set();
+    let portalPreviewDataUrl = '';
+    let jobPollTimer = 0;
+    let nodeRailAutoHideTimer = 0;
+    let aiPanelAnchor = aiButton;
+    let exploreMode = false;
+    let latestExploreNarrative = null;
+
+    function text(key, values = {}) {
+      const path = key.split('.');
+      let value = I18N[currentLanguage];
+      path.forEach((part) => {
+        value = value && value[part];
+      });
+      if (value === undefined) {
+        value = I18N.zh;
+        path.forEach((part) => {
+          value = value && value[part];
+        });
+      }
+      if (typeof value !== 'string') return value;
+      return Object.entries(values).reduce((output, [name, nextValue]) => (
+        output.replaceAll(`{${name}}`, String(nextValue))
+      ), value);
+    }
+
+    function viewLabel(mode = activeMode) {
+      if (mode === 'immersive') return text('viewImmersive');
+      if (mode === 'raw') return text('viewRaw');
+      return text('viewCorrected');
+    }
+
+    function aiModeText(mode = aiMode) {
+      return text(`aiModes.${mode}`);
+    }
+
+    function presetPrompt(name) {
+      return text(`presetPrompt.${name}`);
+    }
+
+    function setText(element, value) {
+      if (element) element.textContent = value;
+    }
+
+    function setButtonText(button, value) {
+      if (!button) return;
+      const textNode = Array.from(button.childNodes).find((node) => node.nodeType === Node.TEXT_NODE && node.textContent.trim());
+      if (textNode) {
+        textNode.textContent = ` ${value}`;
+      } else {
+        button.append(document.createTextNode(value));
+      }
+    }
+
+    function setRadioLabel(input, value) {
+      const label = input.closest('label');
+      if (label) label.replaceChildren(input, document.createTextNode(` ${value}`));
+    }
+
+    function applyLanguage(language = currentLanguage) {
+      currentLanguage = language === 'en' ? 'en' : 'zh';
+      localStorage.setItem(LANGUAGE_STORAGE, currentLanguage);
+      document.documentElement.lang = currentLanguage === 'en' ? 'en' : 'zh-CN';
+      langZhButton.classList.toggle('is-active', currentLanguage === 'zh');
+      langEnButton.classList.toggle('is-active', currentLanguage === 'en');
+      document.querySelector('.language-toggle').setAttribute('aria-label', currentLanguage === 'en' ? 'Language switcher' : '语言切换');
+      aboutButton.setAttribute('aria-label', text('aboutTitle'));
+      aboutPanel.setAttribute('aria-label', text('aboutTitle'));
+      aboutCloseButton.setAttribute('aria-label', text('closeAbout'));
+      setText(aboutTitle, text('aboutTitle'));
+      setText(aboutBody, text('aboutBody'));
+      setText(aboutAuthorLabel, text('aboutAuthor'));
+      setText(aboutContactLabel, text('aboutContact'));
+      setText(dropTitle, text('dropTitle'));
+      dropTarget.setAttribute('aria-label', text('uploadPanorama'));
+      setButtonText(uploadButton, text('uploadPanorama'));
+      setText(quickAiButton, text('aiGeneratePanorama'));
+      projectLibrary.setAttribute('aria-label', text('continueProjects'));
+      viewerEl.setAttribute('aria-label', currentLanguage === 'en' ? 'Spherical panorama view' : '球面全景视图');
+      rawView.setAttribute('aria-label', currentLanguage === 'en' ? 'Original panorama preview' : '原始全景图片预览');
+      rawImage.alt = currentLanguage === 'en' ? 'Original panorama image' : '原始全景图片';
+      toolbar.setAttribute('aria-label', currentLanguage === 'en' ? 'Panorama controls' : '全景控制');
+      const toolGroups = toolbar.querySelectorAll('.tool-group');
+      toolGroups[0]?.setAttribute('aria-label', currentLanguage === 'en' ? 'View' : '视图');
+      toolGroups[1]?.setAttribute('aria-label', currentLanguage === 'en' ? 'Enhance' : '增强');
+      toolGroups[2]?.setAttribute('aria-label', 'AI');
+      toolGroups[3]?.setAttribute('aria-label', currentLanguage === 'en' ? 'Actions' : '操作');
+      fovPanel.setAttribute('aria-label', currentLanguage === 'en' ? 'FOV adjustment' : '视角宽度微调');
+      fovSlider.setAttribute('aria-label', currentLanguage === 'en' ? 'Field of view' : '视角宽度');
+      aiPanel.setAttribute('aria-label', text('aiPanelTitle'));
+      setText(aiPanel.querySelector('.ai-panel-head strong'), text('aiPanelTitle'));
+      setText(aiPanel.querySelector('.ai-panel-head span'), text('aiPanelDesc'));
+      aiModeButtons.forEach((button) => {
+        button.textContent = text(`aiModes.${button.dataset.aiMode}.label`);
+      });
+      aiPresetButtons.forEach((button) => {
+        button.textContent = text(`presetLabel.${button.dataset.preset}`);
+      });
+      aiPreviewImage.alt = currentLanguage === 'en' ? 'AI result preview' : 'AI 结果预览';
+      setText(aiDownloadButton, currentLanguage === 'en' ? 'Download' : '下载');
+      setText(aiCopyButton, currentLanguage === 'en' ? 'Copy' : '复制');
+      explorePanel.setAttribute('aria-label', text('exploreTitle'));
+      setText(explorePanel.querySelector('.explore-title strong'), text('exploreTitle'));
+      setText(explorePanel.querySelector('.explore-title span'), text('exploreDesc'));
+      exploreCloseButton.setAttribute('aria-label', currentLanguage === 'en' ? 'Close create portal' : '关闭创建入口');
+      setRadioLabel(exploreKindPanorama, text('kindPanorama'));
+      setRadioLabel(exploreKindImage, text('kindImage'));
+      setText(document.querySelector('.explore-kind-note'), text('kindNote'));
+      explorePrompt.placeholder = text('explorePlaceholder');
+      setText(exploreAnalyzeButton, text('smartSuggest'));
+      if (!exploreRunButton.disabled || exploreRunButton.textContent !== text('creating')) setText(exploreRunButton, text('createPortal'));
+      portalLayer.setAttribute('aria-label', text('portal'));
+      setText(backSceneButton, text('backScene'));
+      if (explorePill.textContent === I18N.zh.explorePill || explorePill.textContent === I18N.en.explorePill) setText(explorePill, text('explorePill'));
+      guideCard.setAttribute('aria-label', currentLanguage === 'en' ? 'Guide card' : '导览卡片');
+      if (!guideCard.classList.contains('is-visible')) {
+        setText(guideTitle, text('guideTitle'));
+        setText(guideStory, text('guideStory'));
+      }
+      tourMapPanel.setAttribute('aria-label', text('tourMap'));
+      setText(tourMapPanel.querySelector('.tour-map-head strong'), text('tourMap'));
+      tourMapCloseButton.setAttribute('aria-label', currentLanguage === 'en' ? 'Close tour map' : '关闭导览地图');
+      setText(tourClearButton, text('clearLocalTour'));
+      setText(tourExportButton, text('exportTour'));
+      portalPreview.setAttribute('aria-label', currentLanguage === 'en' ? 'View image preview' : '视角图预览');
+      portalPreviewCloseButton.setAttribute('aria-label', currentLanguage === 'en' ? 'Close view image preview' : '关闭视角图预览');
+      portalPreviewImage.alt = currentLanguage === 'en' ? 'View image preview' : '视角图预览';
+      setText(portalPreviewDownloadButton, currentLanguage === 'en' ? 'Download' : '下载');
+      setText(portalPreviewCopyButton, currentLanguage === 'en' ? 'Copy' : '复制');
+      tourExportPreview.setAttribute('aria-label', currentLanguage === 'en' ? 'Export tour preview' : '导出导览预览');
+      setText(tourExportPreview.querySelector('h2'), text('exportTitle'));
+      if (!tourExportPreview.classList.contains('is-visible')) setText(tourExportSummary, text('exportSummaryIdle'));
+      setText(tourExportCancelButton, text('cancel'));
+      setText(tourExportConfirmButton, text('exportHtml'));
+      loading.setAttribute('aria-label', currentLanguage === 'en' ? 'Loading' : '正在加载');
+      setAiMode(aiMode);
+      updateFovPanel();
+      updateTooltips();
+      renderProjectLibrary();
+      renderTourMap();
+    }
+
+    function isSupportedImage(file) {
+      return ['image/jpeg', 'image/png', 'image/webp'].includes(file.type);
+    }
+
+    function showToast(message) {
+      window.clearTimeout(toastTimer);
+      toast.textContent = message;
+      toast.classList.add('is-visible');
+      toastTimer = window.setTimeout(() => toast.classList.remove('is-visible'), 2200);
+    }
+
+    function setLoading(isLoading) {
+      loading.classList.toggle('is-visible', isLoading);
+    }
+
+    function setControlsEnabled(enabled) {
+      controls.forEach((button) => {
+        button.disabled = !enabled;
+      });
+    }
+
+    function hideToolbar() {
+      window.clearTimeout(toolbarShowTimer);
+      toolbar.classList.add('is-hidden');
+      hideFovPanel();
+      hideAiPanel();
+      collapseExplorePanel();
+    }
+
+    function showToolbar(delay = 0) {
+      window.clearTimeout(toolbarShowTimer);
+      toolbarShowTimer = window.setTimeout(() => {
+        toolbar.classList.remove('is-hidden');
+        expandExplorePanel();
+      }, delay);
+    }
+
+    function beginCanvasPointer(event) {
+      if (!sourceFile || event.button > 0) return;
+      dragStart = { x: event.clientX, y: event.clientY };
+    }
+
+    function trackCanvasPointer(event) {
+      if (!dragStart) return;
+      const dx = event.clientX - dragStart.x;
+      const dy = event.clientY - dragStart.y;
+      if (Math.hypot(dx, dy) > 6) hideToolbar();
+    }
+
+    function endCanvasPointer() {
+      if (!dragStart) return;
+      dragStart = null;
+      showToolbar(420);
+    }
+
+    function timestamp() {
+      const now = new Date();
+      const pad = (value) => String(value).padStart(2, '0');
+      return `${now.getFullYear()}${pad(now.getMonth() + 1)}${pad(now.getDate())}-${pad(now.getHours())}${pad(now.getMinutes())}${pad(now.getSeconds())}`;
+    }
+
+    function downloadUrl(url, name) {
+      const link = document.createElement('a');
+      link.href = url;
+      link.download = name;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+    }
+
+    function downloadBlob(blob, name) {
+      const url = URL.createObjectURL(blob);
+      downloadUrl(url, name);
+      window.setTimeout(() => URL.revokeObjectURL(url), 800);
+    }
+
+    function imageFilter() {
+      const filters = [];
+      if (monoMode) filters.push('grayscale(1)');
+      if (enhanceMode) filters.push('contrast(1.1)', 'saturate(1.12)', 'brightness(1.02)');
+      return filters.length ? filters.join(' ') : 'contrast(1)';
+    }
+
+    function updateImageEffects() {
+      app.style.setProperty('--image-filter', imageFilter());
+      monoButton.classList.toggle('is-active', monoMode);
+      enhanceButton.classList.toggle('is-active', enhanceMode);
+      updateTooltips();
+    }
+
+    function targetHfov() {
+      return customHfov[activeMode] || viewModes[activeMode].hfov;
+    }
+
+    function applyViewProjection(animated = false) {
+      if (!viewer || activeMode === 'raw') return;
+      viewer.setHfovBounds(viewModes[activeMode].bounds);
+      viewer.setHfov(targetHfov(), animated ? 320 : false);
+    }
+
+    function clamp(value, min, max) {
+      return Math.min(max, Math.max(min, value));
+    }
+
+    function updateFovPanel() {
+      if (activeMode === 'raw') return;
+      const mode = viewModes[activeMode];
+      const value = Math.round(targetHfov());
+      fovLabel.textContent = viewLabel(activeMode);
+      fovSlider.min = mode.bounds[0];
+      fovSlider.max = mode.bounds[1];
+      fovSlider.value = value;
+      fovValue.textContent = `${value}°`;
+    }
+
+    function hideFovPanel() {
+      fovPanel.classList.remove('is-visible');
+    }
+
+    function hideAiPanel() {
+      aiPanel.classList.remove('is-visible');
+      aiButton.classList.remove('is-active');
+      syncExploreFrame();
+    }
+
+    function hideGuideCard() {
+      guideCard.classList.remove('is-visible');
+    }
+
+    function setExploreStatus(message) {
+      exploreStatus.textContent = message;
+      explorePill.textContent = message;
+      syncExplorePill();
+    }
+
+    function syncExplorePill() {
+      const message = exploreStatus.textContent;
+      const shouldShow = Boolean(
+        exploreMode
+        && message
+        && message !== text('statusReady')
+        && explorePanel.classList.contains('is-collapsed')
+        && !tourMapPanel.classList.contains('is-visible')
+        && !portalPreview.classList.contains('is-visible')
+      );
+      explorePill.classList.toggle('is-visible', shouldShow);
+    }
+
+    function collapseExplorePanel() {
+      if (!exploreMode || !explorePanel.classList.contains('is-visible')) return;
+      explorePanel.classList.add('is-collapsed');
+      syncExplorePill();
+    }
+
+    function expandExplorePanel() {
+      explorePanel.classList.remove('is-collapsed');
+      syncExplorePill();
+    }
+
+    function positionAiPanel(anchor = aiButton) {
+      if (window.innerWidth <= 760) {
+        aiPanel.style.setProperty('--ai-panel-left', '50%');
+        aiPanel.style.setProperty('--ai-panel-bottom', '126px');
+        return;
+      }
+      const buttonRect = anchor.getBoundingClientRect();
+      const panelRect = aiPanel.getBoundingClientRect();
+      const panelWidth = panelRect.width || 360;
+      const panelHeight = panelRect.height || 280;
+      const half = panelWidth / 2;
+      const center = buttonRect.left + buttonRect.width / 2;
+      const left = clamp(center, half + 16, window.innerWidth - half - 16);
+      const bottom = clamp(window.innerHeight - buttonRect.top + 12, 72, window.innerHeight - panelHeight - 16);
+      aiPanel.style.setProperty('--ai-panel-left', `${left}px`);
+      aiPanel.style.setProperty('--ai-panel-bottom', `${bottom}px`);
+    }
+
+    function syncAiAvailability() {
+      aiModeButtons.forEach((button) => {
+        const mode = button.dataset.aiMode;
+        const needsSource = ['redraw', 'clarify', 'patch', 'explore'].includes(mode);
+        button.disabled = needsSource && !sourceFile;
+        button.title = button.disabled ? (currentLanguage === 'en' ? 'Upload or generate a panorama first' : '请先上传或生成全景') : '';
+      });
+      if (!sourceFile && aiMode !== 'generate') setAiMode('generate');
+      syncExploreAvailability();
+      syncExploreFrame();
+    }
+
+    function syncExploreFrame() {
+      const visible = Boolean(sourceFile && exploreMode && activeMode !== 'raw');
+      app.classList.toggle('is-exploring', visible);
+    }
+
+    function syncExploreAvailability() {
+      const enabled = Boolean(sourceFile && activeMode !== 'raw');
+      exploreButton.disabled = !enabled;
+      portalToggleButton.disabled = !enabled;
+      tourMapButton.disabled = !currentProjectId;
+      exploreAnalyzeButton.disabled = !enabled;
+      exploreRunButton.disabled = !enabled;
+      if (!enabled && exploreMode) exitExploreMode();
+      renderPortals();
+    }
+
+    function setGuideCard(title, story) {
+      guideTitle.textContent = title || text('guideTitle');
+      guideStory.textContent = story || text('guideFallback');
+      guideCard.classList.add('is-visible');
+    }
+
+    function showGuideForNode(node) {
+      if (!node || !node.story) {
+        hideGuideCard();
+        return;
+      }
+      const next = Array.isArray(node.nextSuggestions) && node.nextSuggestions.length
+        ? ` ${text('next')}：${node.nextSuggestions.join(' / ')}`
+        : '';
+      setGuideCard(nodeTitle(node), `${node.story}${next}`);
+    }
+
+    function enterExploreMode() {
+      if (!sourceFile || !viewer || activeMode === 'raw') {
+        showToast(text('toasts.needView'));
+        return;
+      }
+      exploreMode = true;
+      explorePanel.classList.add('is-visible');
+      explorePanel.classList.remove('is-collapsed');
+      exploreButton.classList.add('is-active');
+      setExploreStatus(hasPendingExploreNodes() ? text('generating') : text('statusReady'));
+      hideAiPanel();
+      hideFovPanel();
+      const node = tourNodes.find((item) => item.id === currentNodeId);
+      renderExploreSuggestions(node?.nextSuggestions || text('defaultSuggestions'));
+      showGuideForNode(node);
+      syncExploreFrame();
+      syncExploreKindUi();
+      syncExploreAvailability();
+      explorePrompt.focus();
+    }
+
+    function exitExploreMode() {
+      exploreMode = false;
+      explorePanel.classList.remove('is-visible');
+      explorePanel.classList.remove('is-collapsed');
+      explorePill.classList.remove('is-visible');
+      exploreButton.classList.remove('is-active');
+      hideGuideCard();
+      setExploreStatus(text('statusReady'));
+      syncExploreFrame();
+    }
+
+    function toggleExploreMode() {
+      if (exploreMode) {
+        exitExploreMode();
+        return;
+      }
+      enterExploreMode();
+    }
+
+    function toggleAiPanel() {
+      syncAiAvailability();
+      aiPanelAnchor = aiButton;
+      positionAiPanel(aiPanelAnchor);
+      const visible = aiPanel.classList.toggle('is-visible');
+      aiButton.classList.toggle('is-active', visible);
+      if (visible) {
+        hideFovPanel();
+        exitExploreMode();
+      }
+      syncExploreFrame();
+    }
+
+    function showFovPanel() {
+      if (!sourceFile || activeMode === 'raw') return;
+      updateFovPanel();
+      fovPanel.classList.add('is-visible');
+      hideAiPanel();
+      exitExploreMode();
+    }
+
+    function toggleFovPanel() {
+      if (fovPanel.classList.contains('is-visible')) {
+        hideFovPanel();
+        return;
+      }
+      showFovPanel();
+    }
+
+    function setFovValue(value, animated = false) {
+      if (activeMode === 'raw') return;
+      const mode = viewModes[activeMode];
+      const nextValue = clamp(Number(value), mode.bounds[0], mode.bounds[1]);
+      customHfov[activeMode] = nextValue;
+      fovSlider.value = Math.round(nextValue);
+      fovValue.textContent = `${Math.round(nextValue)}°`;
+      if (viewer) viewer.setHfov(nextValue, animated ? 180 : false);
+      updateTooltips();
+    }
+
+    function activeViewLabel() {
+      return viewLabel(activeMode);
+    }
+
+    function panoramaRatioStatus(width, height) {
+      return Math.abs(width / height - 2) <= 0.08;
+    }
+
+    function effectParts() {
+      const parts = [];
+      if (monoMode) parts.push({ label: text('monoMode'), slug: 'mono' });
+      if (enhanceMode) parts.push({ label: text('clarityBoost'), slug: 'clear' });
+      return parts;
+    }
+
+    function exportProfile() {
+      const view = viewModes[activeMode];
+      const effects = effectParts();
+      return {
+        label: [viewLabel(activeMode), ...effects.map((item) => item.label)].join(' · '),
+        slug: [view.slug, ...effects.map((item) => item.slug)].join('-')
+      };
+    }
+
+    function updateStatusCapsule() {
+      const profile = exportProfile();
+      const fovText = activeMode === 'raw' ? '' : ` · ${Math.round(targetHfov())}°`;
+      viewStatus.textContent = ratioWarning ? `${profile.label}${fovText} · ${text('nonStandardRatio')}` : `${profile.label}${fovText}`;
+      viewStatus.classList.toggle('is-warning', ratioWarning);
+      viewStatus.title = ratioWarning ? text('ratioWarningTitle') : profile.label;
+    }
+
+    function setToolHint(button, label, shortcut, current) {
+      const key = shortcut ? ` (${shortcut})` : '';
+      button.dataset.tooltip = label;
+      button.title = `${label}${key} · ${text('current')}：${current}`;
+    }
+
+    function updateTooltips() {
+      const view = activeViewLabel();
+      updateStatusCapsule();
+      setToolHint(correctedButton, text('viewCorrected'), '1', view);
+      setToolHint(immersiveButton, text('viewImmersive'), '2', view);
+      setToolHint(rawButton, text('viewRaw'), '3', view);
+      setToolHint(monoButton, text('monoMode'), 'M', monoMode ? text('enabled') : text('disabled'));
+      setToolHint(enhanceButton, text('clarityBoost'), 'H', enhanceMode ? text('enabled') : text('disabled'));
+      setToolHint(aiButton, text('createTool'), 'A', aiModeText().label);
+      setToolHint(exploreButton, text('createPortal'), 'E', exploreMode ? text('enabled') : text('disabled'));
+      setToolHint(portalToggleButton, text('portal'), '', portalsVisible ? text('shown') : text('hidden'));
+      setToolHint(tourMapButton, text('tourMap'), '', tourMapPanel.classList.contains('is-visible') ? text('opened') : text('closed'));
+      setToolHint(shotButton, text('screenshot'), 'S', exportProfile().label);
+      setToolHint(resetButton, text('resetView'), 'R', view);
+      setToolHint(fullscreenButton, text('fullscreen'), 'F', view);
+      setToolHint(clearButton, text('clear'), 'C', view);
+    }
+
+    async function dataUrlToBlob(dataUrl) {
+      return (await fetch(dataUrl)).blob();
+    }
+
+    function blobToDataUrl(blob) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.onerror = () => reject(new Error('Blob read failed'));
+        reader.readAsDataURL(blob);
+      });
+    }
+
+    function dbResult(request) {
+      return new Promise((resolve, reject) => {
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('IndexedDB request failed'));
+      });
+    }
+
+    function openProjectDb() {
+      return new Promise((resolve, reject) => {
+        const request = indexedDB.open(PROJECT_DB_NAME, PROJECT_DB_VERSION);
+        request.onupgradeneeded = () => {
+          const db = request.result;
+          if (!db.objectStoreNames.contains('project')) db.createObjectStore('project', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('nodes')) db.createObjectStore('nodes', { keyPath: 'id' });
+          if (!db.objectStoreNames.contains('jobs')) db.createObjectStore('jobs', { keyPath: 'jobId' });
+        };
+        request.onsuccess = () => resolve(request.result);
+        request.onerror = () => reject(request.error || new Error('IndexedDB open failed'));
+      });
+    }
+
+    async function writeStore(storeName, value) {
+      const db = await openProjectDb();
+      const tx = db.transaction(storeName, 'readwrite');
+      await dbResult(tx.objectStore(storeName).put(value));
+      db.close();
+    }
+
+    async function readStore(storeName) {
+      const db = await openProjectDb();
+      const tx = db.transaction(storeName, 'readonly');
+      const records = await dbResult(tx.objectStore(storeName).getAll());
+      db.close();
+      return records;
+    }
+
+    async function saveProject(project) {
+      await writeStore('project', project);
+    }
+
+    async function saveNode(node) {
+      await writeStore('nodes', node);
+    }
+
+    async function loadNodes() {
+      return readStore('nodes');
+    }
+
+    async function saveJob(job) {
+      await writeStore('jobs', job);
+    }
+
+    async function loadJobs() {
+      return readStore('jobs');
+    }
+
+    function nodeStatusLabel(status) {
+      if (status === 'ready') return text('nodeReady');
+      if (status === 'failed') return text('nodeFailed');
+      return text('nodePending');
+    }
+
+    function formatElapsed(createdAt) {
+      const seconds = Math.max(0, Math.floor((Date.now() - new Date(createdAt).getTime()) / 1000));
+      const minutes = Math.floor(seconds / 60);
+      return `${String(minutes).padStart(2, '0')}:${String(seconds % 60).padStart(2, '0')}`;
+    }
+
+    function nodeTitle(node) {
+      if (!node.parentNodeId) return text('rootPanorama');
+      return node.title || (node.prompt ? node.prompt.slice(0, 18) : text('nodePortal'));
+    }
+
+    function currentProjectNodes() {
+      return tourNodes.filter((node) => node.projectId === currentProjectId && node.status !== 'canceled');
+    }
+
+    function currentProjectReadyNodes() {
+      return currentProjectNodes().filter((node) => node.status === 'ready' && node.imageDataUrl);
+    }
+
+    function projectRootNodes() {
+      return tourNodes
+        .filter((node) => node.projectId && node.parentNodeId === '' && node.status === 'ready' && node.imageDataUrl)
+        .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+    }
+
+    function renderProjectLibrary() {
+      projectLibrary.textContent = '';
+      const roots = projectRootNodes();
+      projectLibrary.classList.toggle('is-visible', roots.length > 0);
+      if (!roots.length) return;
+      const heading = document.createElement('span');
+      heading.className = 'project-library-title';
+      heading.textContent = text('continueProjects');
+      projectLibrary.appendChild(heading);
+      roots.slice(0, 4).forEach((root) => {
+        const button = document.createElement('button');
+        const image = document.createElement('img');
+        const body = document.createElement('span');
+        const title = document.createElement('strong');
+        const meta = document.createElement('span');
+        button.className = 'project-card';
+        button.type = 'button';
+        button.dataset.projectId = root.projectId;
+        image.src = root.coverDataUrl || root.imageDataUrl;
+        image.alt = '';
+        title.textContent = root.title || text('rootPanorama');
+        meta.textContent = `${new Date(root.createdAt).toLocaleDateString()} · ${tourNodes.filter((node) => node.projectId === root.projectId && node.id !== root.id && node.status !== 'canceled').length} ${text('entriesCount')}`;
+        body.append(title, meta);
+        button.append(image, body);
+        button.addEventListener('pointerdown', (event) => event.stopPropagation());
+        button.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          loadProjectTour(root.projectId).catch((error) => showToast(error.message || text('toasts.restoreFailed')));
+        });
+        projectLibrary.appendChild(button);
+      });
+    }
+
+    function renderTourMap() {
+      nodeList.textContent = '';
+      const sortedNodes = currentProjectNodes().sort((a, b) => new Date(a.createdAt) - new Date(b.createdAt));
+      sortedNodes.forEach((node) => {
+        const button = document.createElement('button');
+        const image = document.createElement('img');
+        const label = document.createElement('span');
+        button.className = 'node-card';
+        button.type = 'button';
+        button.dataset.nodeId = node.id;
+        button.dataset.kind = node.kind || 'panorama';
+        button.dataset.status = node.status;
+        button.dataset.statusLabel = `${node.kind === 'image' ? text('nodeImage') : text('nodePanorama')} · ${nodeStatusLabel(node.status)}`;
+        button.classList.toggle('is-active', node.id === currentNodeId);
+        button.title = `${nodeTitle(node)} · ${nodeStatusLabel(node.status)}${node.story ? ` · ${node.story}` : ''}`;
+        button.disabled = node.status !== 'ready' && node.status !== 'failed';
+        image.src = node.coverDataUrl || node.imageDataUrl;
+        image.alt = '';
+        label.textContent = nodeTitle(node);
+        button.append(image, label);
+        button.addEventListener('click', () => {
+          navigationStack = [];
+          if (node.status === 'failed') {
+            void retryPortalNode(node.id);
+            return;
+          }
+          void enterPortalNode(node, false);
+        });
+        nodeList.appendChild(button);
+      });
+      tourExportButton.disabled = !sortedNodes.some((node) => node.status === 'ready' && node.imageDataUrl);
+      tourMapButton.disabled = !currentProjectId;
+      renderPortals();
+      updateBackButton();
+    }
+
+    function childPortalNodes() {
+      return currentProjectNodes().filter((node) => node.parentNodeId === currentNodeId && node.id !== currentNodeId);
+    }
+
+    function normalizeYawDelta(value) {
+      return ((value + 540) % 360) - 180;
+    }
+
+    function isSamePortalCamera(first, second) {
+      return Math.abs(normalizeYawDelta((first?.yaw || 0) - (second?.yaw || 0))) < 3
+        && Math.abs((first?.pitch || 0) - (second?.pitch || 0)) < 3
+        && Math.abs((first?.hfov || 0) - (second?.hfov || 0)) < 3;
+    }
+
+    function hasPendingExploreNodes() {
+      return currentProjectNodes().some((node) => node.status === 'pending');
+    }
+
+    function pendingExploreNodeForCamera(camera) {
+      const parentNodeId = currentNodeId || ROOT_NODE_ID;
+      return currentProjectNodes().find((node) => (
+        node.status === 'pending'
+        && node.parentNodeId === parentNodeId
+        && isSamePortalCamera(node.portalCamera || node.camera, camera)
+      ));
+    }
+
+    function positionPortal(button, node) {
+      if (!viewer || activeMode === 'raw') return false;
+      const portalCamera = node.portalCamera || node.camera || { yaw: 0, pitch: 0 };
+      const hfov = viewer.getHfov();
+      const yawDelta = normalizeYawDelta(portalCamera.yaw - viewer.getYaw());
+      const pitchDelta = portalCamera.pitch - viewer.getPitch();
+      const visible = Math.abs(yawDelta) <= (hfov / 2 + 10) && Math.abs(pitchDelta) <= 42;
+      if (!visible) return false;
+      const x = 50 + (yawDelta / hfov) * 100;
+      const y = 50 - (pitchDelta / 84) * 100;
+      button.style.left = `${Math.max(8, Math.min(92, x))}%`;
+      button.style.top = `${Math.max(12, Math.min(88, y))}%`;
+      return true;
+    }
+
+    function renderPortals() {
+      portalLayer.textContent = '';
+      if (!portalsVisible || !currentProjectId || activeMode === 'raw') return;
+      childPortalNodes().forEach((node) => {
+        const button = document.createElement('button');
+        const image = document.createElement('img');
+        const body = document.createElement('span');
+        const title = document.createElement('strong');
+        const status = document.createElement('span');
+        button.className = 'portal-card';
+        button.type = 'button';
+        button.dataset.nodeId = node.id;
+        button.dataset.status = node.status;
+        button.dataset.kind = node.kind || 'panorama';
+        button.classList.toggle('is-fresh', Boolean(node.completedAt && Date.now() - new Date(node.completedAt).getTime() < 2200));
+        button.addEventListener('pointerdown', (event) => event.stopPropagation());
+        image.src = node.coverDataUrl || node.imageDataUrl;
+        image.alt = '';
+        title.textContent = nodeTitle(node);
+        status.textContent = node.status === 'pending' ? `${text('nodePending')} ${formatElapsed(node.createdAt)}` : nodeStatusLabel(node.status);
+        body.append(title, status);
+        button.append(image, body);
+        if (node.status === 'pending') {
+          const actions = document.createElement('span');
+          const cancel = document.createElement('button');
+          actions.className = 'portal-mini-actions';
+          cancel.type = 'button';
+          cancel.textContent = text('cancel');
+          cancel.addEventListener('click', (event) => {
+            event.stopPropagation();
+            void cancelPortalNode(node.id);
+          });
+          actions.append(cancel);
+          button.append(actions);
+        }
+        if (node.status === 'failed') {
+          const actions = document.createElement('span');
+          const retry = document.createElement('button');
+          actions.className = 'portal-mini-actions';
+          retry.type = 'button';
+          retry.textContent = text('retry');
+          retry.addEventListener('click', (event) => {
+            event.stopPropagation();
+            void retryPortalNode(node.id);
+          });
+          actions.append(retry);
+          button.append(actions);
+        }
+        button.addEventListener('click', (event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          if (node.status !== 'ready') return;
+          void enterPortalNode(node, true);
+        });
+        if (positionPortal(button, node)) portalLayer.appendChild(button);
+      });
+    }
+
+    function updatePortalPositions() {
+      renderPortals();
+      window.setTimeout(() => window.requestAnimationFrame(updatePortalPositions), 250);
+    }
+
+    async function upsertTourNode(node) {
+      const index = tourNodes.findIndex((item) => item.id === node.id);
+      if (index >= 0) {
+        tourNodes[index] = { ...tourNodes[index], ...node };
+      } else {
+        tourNodes.push(node);
+      }
+      await saveNode(tourNodes.find((item) => item.id === node.id));
+      renderTourMap();
+    }
+
+    async function projectIdForFile(file) {
+      const head = file.slice(0, Math.min(file.size, 65536));
+      const tailStart = Math.max(0, file.size - 65536);
+      const tail = file.slice(tailStart, file.size);
+      const parts = [
+        new TextEncoder().encode(`${file.name}:${file.size}:${file.lastModified || 0}`),
+        new Uint8Array(await head.arrayBuffer()),
+        new Uint8Array(await tail.arrayBuffer())
+      ];
+      const size = parts.reduce((total, part) => total + part.byteLength, 0);
+      const bytes = new Uint8Array(size);
+      let offset = 0;
+      parts.forEach((part) => {
+        bytes.set(part, offset);
+        offset += part.byteLength;
+      });
+      const hash = await crypto.subtle.digest('SHA-256', bytes);
+      return Array.from(new Uint8Array(hash)).map((byte) => byte.toString(16).padStart(2, '0')).join('').slice(0, 20);
+    }
+
+    function rootNodeId(projectId = currentProjectId) {
+      return `${projectId}:root`;
+    }
+
+    async function cacheRootNode(file) {
+      const imageDataUrl = await blobToDataUrl(file);
+      const now = new Date().toISOString();
+      currentProjectId = await projectIdForFile(file);
+      const rootId = rootNodeId();
+      const rootTitle = file.name || text('rootPanorama');
+      await saveProject({ id: currentProjectId, title: rootTitle, updatedAt: now });
+      tourNodes = (await loadNodes()).map((node) => (
+        node.status === 'pending'
+          ? { ...node, status: 'failed', error: text('toasts.localStopped') }
+          : node
+      ));
+      await upsertTourNode({
+        id: rootId,
+        projectId: currentProjectId,
+        kind: 'panorama',
+        parentNodeId: '',
+        status: 'ready',
+        title: rootTitle,
+        story: text('rootStory'),
+        landmark: '',
+        nextSuggestions: [],
+        styleProfile: '',
+        sourcePrompt: text('originalPanorama'),
+        optimizedPrompt: '',
+        prompt: text('originalPanorama'),
+        camera: { yaw: 0, pitch: 0, hfov: 100 },
+        portalCamera: { yaw: 0, pitch: 0, hfov: 100 },
+        coverDataUrl: imageDataUrl,
+        imageDataUrl,
+        createdAt: tourNodes.find((node) => node.id === rootId)?.createdAt || now
+      });
+      currentNodeId = rootId;
+      navigationStack = [];
+      renderTourMap();
+      renderProjectLibrary();
+    }
+
+    async function restoreTourState() {
+      tourNodes = (await loadNodes()).map((node) => (
+        node.status === 'pending'
+          ? { ...node, status: 'failed', error: text('toasts.localStopped') }
+          : node
+      ));
+      renderTourMap();
+      renderProjectLibrary();
+    }
+
+    async function loadProjectTour(projectId) {
+      const root = tourNodes.find((node) => node.projectId === projectId && node.parentNodeId === '' && node.status === 'ready' && node.imageDataUrl);
+      if (!root) throw new Error(text('toasts.tourNotFound'));
+      currentProjectId = projectId;
+      currentNodeId = root.id;
+      navigationStack = [];
+      await loadDataUrlAsPanorama(root.imageDataUrl, root.camera, { skipRootCache: true });
+      showGuideForNode(root);
+      showToast(text('toasts.tourRestored'));
+    }
+
+    async function bitmapToPngBlob(bitmap) {
+      const canvas = document.createElement('canvas');
+      canvas.width = bitmap.width;
+      canvas.height = bitmap.height;
+      const context = canvas.getContext('2d');
+      context.filter = imageFilter();
+      context.drawImage(bitmap, 0, 0);
+      return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    }
+
+    async function copyPngToClipboard(blob) {
+      if (!navigator.clipboard || !window.ClipboardItem) return false;
+      try {
+        await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+        return true;
+      } catch (error) {
+        return false;
+      }
+    }
+
+    async function exportPng(blob) {
+      if (!blob) throw new Error('PNG export failed');
+      const profile = exportProfile();
+      const copied = await copyPngToClipboard(blob);
+      downloadBlob(blob, `panomap-ai-${profile.slug}-${timestamp()}.png`);
+      showToast(copied ? text('toasts.captureCopied', { label: profile.label }) : text('toasts.captureDownloaded', { label: profile.label }));
+    }
+
+    async function currentViewPngBlob() {
+      if (!viewer) throw new Error('WebGL renderer not ready');
+      const renderer = viewer.getRenderer();
+      if (!renderer) throw new Error('WebGL renderer not ready');
+      const dataUrl = renderer.render(
+        viewer.getPitch() * Math.PI / 180,
+        viewer.getYaw() * Math.PI / 180,
+        viewer.getHfov() * Math.PI / 180,
+        { returnImage: true }
+      );
+      if (!dataUrl) throw new Error('WebGL render export failed');
+      const bitmap = await createImageBitmap(await dataUrlToBlob(dataUrl));
+      const blob = await bitmapToPngBlob(bitmap);
+      bitmap.close();
+      return blob;
+    }
+
+    async function currentRawPngBlob() {
+      const bitmap = await createImageBitmap(sourceFile);
+      const blob = await bitmapToPngBlob(bitmap);
+      bitmap.close();
+      return blob;
+    }
+
+    function destroyViewer() {
+      if (viewer) {
+        viewer.destroy();
+        viewer = null;
+      }
+      viewerEl.innerHTML = '';
+    }
+
+    function buildViewer() {
+      destroyViewer();
+      viewer = pannellum.viewer('viewer', {
+        type: 'equirectangular',
+        panorama: imageUrl,
+        autoLoad: true,
+        autoRotate: -0.25,
+        showControls: false,
+        keyboardZoom: true,
+        mouseZoom: true,
+        compass: false,
+        yaw: 0,
+        pitch: 0,
+        hfov: targetHfov(),
+        minHfov: viewModes[activeMode].bounds[0],
+        maxHfov: viewModes[activeMode].bounds[1]
+      });
+      applyViewProjection();
+    }
+
+    function setMode(mode) {
+      if (!sourceFile) return;
+      activeMode = mode;
+      correctedButton.classList.toggle('is-active', mode === 'corrected');
+      immersiveButton.classList.toggle('is-active', mode === 'immersive');
+      rawButton.classList.toggle('is-active', mode === 'raw');
+      viewerEl.classList.toggle('is-visible', mode !== 'raw');
+      rawView.classList.toggle('is-visible', mode === 'raw');
+      if (mode !== 'raw' && !viewer) buildViewer();
+      applyViewProjection(true);
+      if (mode === 'raw') hideFovPanel();
+      if (fovPanel.classList.contains('is-visible')) updateFovPanel();
+      syncExploreAvailability();
+      syncExploreFrame();
+      renderPortals();
+      updateTooltips();
+    }
+
+    function resetView() {
+      if (!viewer || activeMode === 'raw') return;
+      viewer.setYaw(0);
+      viewer.setPitch(0);
+      viewer.setHfov(targetHfov());
+    }
+
+    function clearImage() {
+      destroyViewer();
+      if (imageUrl) URL.revokeObjectURL(imageUrl);
+      imageUrl = '';
+      sourceFile = null;
+      monoMode = false;
+      enhanceMode = false;
+      ratioWarning = false;
+      rawImage.removeAttribute('src');
+      activeMode = 'corrected';
+      app.classList.remove('has-image');
+      viewerEl.classList.remove('is-visible');
+      rawView.classList.remove('is-visible');
+      hideFovPanel();
+      hideAiPanel();
+      exitExploreMode();
+      hideGuideCard();
+      portalLayer.textContent = '';
+      portalPreview.classList.remove('is-visible');
+      tourMapPanel.classList.remove('is-visible');
+      backSceneButton.classList.remove('is-visible');
+      correctedButton.classList.add('is-active');
+      immersiveButton.classList.remove('is-active');
+      rawButton.classList.remove('is-active');
+      updateImageEffects();
+      viewStatus.textContent = text('viewCorrected');
+      viewStatus.classList.remove('is-warning');
+      viewStatus.removeAttribute('title');
+      imageMeta.textContent = '';
+      fileInput.value = '';
+      app.classList.remove('is-exploring');
+      setControlsEnabled(false);
+      syncAiAvailability();
+      renderPortals();
+      renderProjectLibrary();
+      updateTooltips();
+    }
+
+    function loadFile(file, restoreView, options = {}) {
+      if (!isSupportedImage(file)) {
+        showToast(text('toasts.unsupported'));
+        return;
+      }
+
+      setLoading(true);
+      const nextUrl = URL.createObjectURL(file);
+      const probe = new Image();
+
+      probe.onload = async () => {
+        clearImage();
+        sourceFile = file;
+        imageUrl = nextUrl;
+        rawImage.src = imageUrl;
+        ratioWarning = !panoramaRatioStatus(probe.naturalWidth, probe.naturalHeight);
+        imageMeta.textContent = `${probe.naturalWidth} x ${probe.naturalHeight}`;
+        app.classList.add('has-image');
+        setControlsEnabled(true);
+        syncAiAvailability();
+        activeMode = 'corrected';
+        buildViewer();
+        setMode('corrected');
+        if (restoreView && viewer) {
+          viewer.setYaw(restoreView.yaw);
+          viewer.setPitch(restoreView.pitch);
+          setFovValue(restoreView.hfov);
+        }
+        if (ratioWarning) showToast(text('toasts.ratioWarning'));
+        if (!options.skipRootCache) {
+          await cacheRootNode(file);
+        } else {
+          renderTourMap();
+        }
+        setLoading(false);
+      };
+
+      probe.onerror = () => {
+        URL.revokeObjectURL(nextUrl);
+        setLoading(false);
+        showToast(text('toasts.loadFailed'));
+      };
+
+      probe.src = nextUrl;
+    }
+
+    async function loadDataUrlAsPanorama(dataUrl, restoreView, options = {}) {
+      const blob = await dataUrlToBlob(dataUrl);
+      const file = new File([blob], `panomap-ai-${timestamp()}.png`, { type: blob.type || 'image/png' });
+      loadFile(file, restoreView, options);
+    }
+
+    function aiPromptText(options = {}) {
+      const text = aiPrompt.value.trim();
+      if (!text && options.required !== false) throw new Error(text('toasts.promptRequired'));
+      return text;
+    }
+
+    function explorePromptText() {
+      const text = explorePrompt.value.trim();
+      if (!text) throw new Error(text('toasts.explorePromptRequired'));
+      return text;
+    }
+
+    function setAiMode(mode) {
+      if (aiMode !== mode) aiPrompt.value = '';
+      aiMode = mode;
+      const copy = aiModeText(mode);
+      aiModeButtons.forEach((button) => button.classList.toggle('is-active', button.dataset.aiMode === mode));
+      aiRunButton.textContent = copy.action;
+      aiModeHint.textContent = copy.hint;
+      aiPrompt.placeholder = copy.placeholder;
+      syncPresetButtons();
+      syncAiPresetVisibility();
+      syncAiAvailability();
+      syncExploreFrame();
+      const node = tourNodes.find((item) => item.id === currentNodeId);
+      renderExploreSuggestions(exploreMode ? node?.nextSuggestions : []);
+      updateTooltips();
+    }
+
+    function setAiResult(dataUrl) {
+      aiResultDataUrl = dataUrl;
+      aiPreviewImage.src = dataUrl;
+      aiPreviewImage.classList.add('is-visible');
+      aiDownloadButton.disabled = false;
+      aiCopyButton.disabled = false;
+    }
+
+    function syncAiPresetVisibility() {
+      aiPresets.hidden = ['clarify', 'patch'].includes(aiMode);
+    }
+
+    async function readJsonResponse(response) {
+      let result = {};
+      try {
+        result = await response.json();
+      } catch (error) {
+        result = {};
+      }
+      if (!response.ok) {
+        const message = result.error?.message || result.error || text('toasts.aiFailed');
+        throw new Error(message);
+      }
+      return result;
+    }
+
+    async function fetchBuiltInAi(path, init) {
+      try {
+        return await fetch(`${WORKER_AI_SERVICE_BASE_URL}${path}`, init);
+      } catch (error) {
+        throw new Error(text('toasts.aiUnavailable'));
+      }
+    }
+
+    async function callBuiltInImageGeneration(prompt) {
+      const response = await fetchBuiltInAi('/v1/pano/generate', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          prompt: `${prompt.trim()}。${text('panoPromptSuffix')}。${text('promptGuard')}`,
+          size: '3072x1536'
+        })
+      });
+      return (await readJsonResponse(response)).imageDataUrl;
+    }
+
+    async function callBuiltInImageEdit(sourceBlob, prompt, size = '3072x1728', mode = 'redraw') {
+      const response = await fetchBuiltInAi('/v1/view/edit', {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({
+          mode,
+          prompt: `${prompt.trim()}。${text('promptGuard')}`,
+          size,
+          sourceImageDataUrl: await blobToDataUrl(sourceBlob)
+        })
+      });
+      return (await readJsonResponse(response)).imageDataUrl;
+    }
+
+    async function optimizeAiIntent(context) {
+      return context.prompt.trim();
+    }
+
+    function normalizeExploreNarrative(raw, prompt) {
+      const suggestions = Array.isArray(raw.nextSuggestions) ? raw.nextSuggestions : [];
+      return {
+        title: String(raw.title || text('nodePortal')).slice(0, 24),
+        story: String(raw.story || text('newSpaceStory')).slice(0, 140),
+        imagePrompt: String(raw.imagePrompt || prompt),
+        landmark: String(raw.landmark || '').slice(0, 36),
+        styleProfile: String(raw.styleProfile || '').slice(0, 180),
+        nextSuggestions: suggestions.map((item) => String(item).slice(0, 36)).filter(Boolean).slice(0, 3)
+      };
+    }
+
+    async function generateExploreNarrative(sourceViewDataUrl, prompt, camera) {
+      return normalizeExploreNarrative({}, prompt);
+    }
+
+    function renderExploreSuggestions(suggestions = []) {
+      aiSuggestions.textContent = '';
+      exploreSuggestions.textContent = '';
+      suggestions.forEach((suggestion) => {
+        const aiButtonEl = document.createElement('button');
+        aiButtonEl.className = 'ai-suggestion';
+        aiButtonEl.type = 'button';
+        aiButtonEl.textContent = suggestion;
+        aiButtonEl.addEventListener('click', () => {
+          aiPrompt.value = suggestion;
+        });
+        aiSuggestions.appendChild(aiButtonEl);
+
+        const exploreButtonEl = document.createElement('button');
+        exploreButtonEl.className = 'explore-suggestion';
+        exploreButtonEl.type = 'button';
+        exploreButtonEl.textContent = suggestion;
+        exploreButtonEl.addEventListener('click', () => {
+          explorePrompt.value = suggestion;
+        });
+        exploreSuggestions.appendChild(exploreButtonEl);
+      });
+    }
+
+    function selectedExploreKind() {
+      return exploreKindImage.checked ? 'image' : 'panorama';
+    }
+
+    function selectedExploreImageSize() {
+      return exploreAspectInputs.find((input) => input.checked)?.value || '3072x1728';
+    }
+
+    function syncExploreKindUi() {
+      explorePanel.classList.toggle('is-image-kind', selectedExploreKind() === 'image');
+    }
+
+    function currentNode() {
+      return tourNodes.find((item) => item.id === currentNodeId);
+    }
+
+    function styleContinuityPrompt(basePrompt, styleProfile = '') {
+      const style = styleProfile ? ` ${text('styleProfilePrefix')}：${styleProfile}。` : '';
+      return `${basePrompt}。${text('styleContinuity')}${text('promptGuard')}${style}`;
+    }
+
+    function promptTextHasPreset(text) {
+      return aiPrompt.value.includes(text);
+    }
+
+    function syncPresetButtons() {
+      aiPresetButtons.forEach((button) => button.classList.remove('is-active'));
+    }
+
+    function insertPromptPreset(button) {
+      const text = presetPrompt(button.dataset.preset);
+      if (!text) return;
+      if (!promptTextHasPreset(text)) aiPrompt.value = aiPrompt.value.trim() ? `${aiPrompt.value.trim()}, ${text}` : text;
+      syncPresetButtons();
+    }
+
+    async function analyzeExploreView() {
+      if (!sourceFile || !viewer || activeMode === 'raw') throw new Error(text('toasts.needView'));
+      exploreAnalyzeButton.disabled = true;
+      exploreAnalyzeButton.textContent = text('analyzing');
+      setExploreStatus(text('analyzing'));
+      try {
+        const prompt = explorePrompt.value.trim() || text('defaultAnalyzePrompt');
+        const camera = cameraState();
+        const sourceViewDataUrl = await blobToDataUrl(await currentViewPngBlob());
+        latestExploreNarrative = await generateExploreNarrative(sourceViewDataUrl, prompt, camera);
+        explorePrompt.value = latestExploreNarrative.imagePrompt;
+        renderExploreSuggestions(latestExploreNarrative.nextSuggestions);
+        if (exploreMode) setGuideCard(latestExploreNarrative.title, latestExploreNarrative.story);
+        setExploreStatus(text('generatedSuggestions'));
+        if (exploreMode) showToast(text('toasts.suggestionReady'));
+      } catch (error) {
+        setExploreStatus(text('analyzeFailed'));
+        throw error;
+      } finally {
+        exploreAnalyzeButton.disabled = false;
+        exploreAnalyzeButton.textContent = text('smartSuggest');
+      }
+    }
+
+    async function generateAiPanorama() {
+      const optimizedPrompt = await optimizeAiIntent({ mode: 'generate', prompt: aiPromptText() });
+      const imageDataUrl = await callBuiltInImageGeneration(optimizedPrompt);
+      setAiResult(imageDataUrl);
+      await loadDataUrlAsPanorama(imageDataUrl);
+      showToast(text('toasts.aiLoaded'));
+    }
+
+    function clarifyPrompt(userPrompt) {
+      const instruction = text('clarifyInstruction');
+      return userPrompt ? `${userPrompt}。${instruction}` : instruction;
+    }
+
+    async function editCurrentView(mode = 'redraw', options = {}) {
+      if (!viewer || activeMode === 'raw') throw new Error(text('toasts.needView'));
+      const sourceBlob = await currentViewPngBlob();
+      const userPrompt = aiPromptText({ required: mode !== 'clarify' });
+      const prompt = mode === 'clarify' ? clarifyPrompt(userPrompt) : userPrompt;
+      const optimizedPrompt = await optimizeAiIntent({ mode, prompt });
+      const imageDataUrl = await callBuiltInImageEdit(
+        sourceBlob,
+        optimizedPrompt,
+        '3072x1728',
+        mode === 'clarify' ? 'clarify' : 'redraw'
+      );
+      setAiResult(imageDataUrl);
+      if (options.toast !== false) showToast(mode === 'clarify' ? text('toasts.viewClarified') : text('toasts.viewRendered'));
+      return imageDataUrl;
+    }
+
+    async function loadTourNode(node, restoreStack = true) {
+      if (!node || node.status !== 'ready' || !node.imageDataUrl || node.kind === 'image') return;
+      currentNodeId = node.id;
+      if (!restoreStack) navigationStack = [];
+      tourMapPanel.classList.remove('is-visible');
+      portalPreview.classList.remove('is-visible');
+      showToast(text('toasts.enteringScene'));
+      await loadDataUrlAsPanorama(node.imageDataUrl, node.camera, { skipRootCache: true });
+      renderTourMap();
+      showGuideForNode(node);
+      showToast(text('toasts.enteredScene'));
+    }
+
+    async function enterPortalNode(node, pushStack = true) {
+      if (node.status !== 'ready' || !node.imageDataUrl) return;
+      if (node.kind === 'image') {
+        showToast(text('toasts.openingImage'));
+        openPortalImagePreview(node);
+        return;
+      }
+      if (pushStack) navigationStack.push(currentNodeId);
+      await loadTourNode(node, true);
+    }
+
+    function updateBackButton() {
+      backSceneButton.classList.toggle('is-visible', navigationStack.length > 0);
+    }
+
+    async function returnToPreviousScene() {
+      const previousId = navigationStack.pop();
+      const node = tourNodes.find((item) => item.id === previousId);
+      if (!node) {
+        updateBackButton();
+        return;
+      }
+      await loadTourNode(node, true);
+    }
+
+    function openPortalImagePreview(node) {
+      portalPreviewDataUrl = node.imageDataUrl;
+      portalPreviewImage.src = node.imageDataUrl;
+      portalPreview.classList.add('is-visible');
+      syncExplorePill();
+      showGuideForNode(node);
+    }
+
+    async function cancelPortalNode(nodeId) {
+      canceledNodeIds.add(nodeId);
+      const node = tourNodes.find((item) => item.id === nodeId);
+      if (!node) return;
+      await upsertTourNode({ ...node, status: 'canceled' });
+      if (activeExploreNodeId === nodeId) activeExploreNodeId = '';
+      setExploreStatus(text('canceled'));
+      syncExploreAvailability();
+    }
+
+    async function retryPortalNode(nodeId) {
+      const node = tourNodes.find((item) => item.id === nodeId);
+      if (!node) return;
+      await runExploreGeneration({ ...node, status: 'pending' });
+    }
+
+    async function createExploreNode() {
+      if (!sourceFile || !viewer || activeMode === 'raw') throw new Error(text('toasts.needView'));
+      setExploreStatus(text('createPortal') + '...');
+      exploreRunButton.disabled = true;
+      exploreRunButton.textContent = text('creating');
+      showToast(text('toasts.creatingPortal'));
+      if (!currentProjectId) await cacheRootNode(sourceFile);
+      const prompt = explorePromptText();
+      const exploreKind = selectedExploreKind();
+      const camera = cameraState();
+      if (pendingExploreNodeForCamera(camera)) {
+        setExploreStatus(text('sameViewPending'));
+        exploreRunButton.disabled = false;
+        exploreRunButton.textContent = text('createPortal');
+        syncExploreAvailability();
+        return;
+      }
+      const inheritedStyle = currentNode()?.styleProfile || '';
+      const createdAt = new Date().toISOString();
+      const nodeId = `${currentProjectId}:node-${Date.now()}`;
+      const pendingNode = {
+        id: nodeId,
+        nodeId,
+        projectId: currentProjectId,
+        kind: exploreKind,
+        parentNodeId: currentNodeId || ROOT_NODE_ID,
+        status: 'pending',
+        title: text('nodePortal'),
+        story: text('pendingStory'),
+        landmark: '',
+        nextSuggestions: [],
+        styleProfile: inheritedStyle,
+        sourcePrompt: prompt,
+        optimizedPrompt: prompt,
+        prompt,
+        imageSize: selectedExploreImageSize(),
+        camera,
+        portalCamera: camera,
+        coverDataUrl: imageUrl,
+        imageDataUrl: '',
+        createdAt
+      };
+      await upsertTourNode(pendingNode);
+      activeExploreNodeId = nodeId;
+      setExploreStatus(text('generating'));
+      exploreRunButton.disabled = false;
+      exploreRunButton.textContent = text('createPortal');
+      syncExploreAvailability();
+      showToast(text('toasts.portalPending'));
+      await new Promise((resolve) => requestAnimationFrame(resolve));
+      try {
+        const sourceViewDataUrl = await blobToDataUrl(await currentViewPngBlob());
+        const narrative = latestExploreNarrative && latestExploreNarrative.imagePrompt === prompt
+          ? latestExploreNarrative
+          : await generateExploreNarrative(sourceViewDataUrl, prompt, camera);
+        const styleProfile = narrative.styleProfile || inheritedStyle;
+        const imagePrompt = styleContinuityPrompt(`${narrative.imagePrompt}。${text('enterSelectedAreaPrompt')}`, styleProfile);
+        const enrichedNode = {
+          ...pendingNode,
+          title: narrative.title,
+          story: narrative.story,
+          landmark: narrative.landmark,
+          nextSuggestions: narrative.nextSuggestions,
+          styleProfile,
+          optimizedPrompt: imagePrompt,
+          prompt: narrative.imagePrompt,
+          coverDataUrl: sourceViewDataUrl
+        };
+        await upsertTourNode(enrichedNode);
+        renderExploreSuggestions(narrative.nextSuggestions);
+        if (exploreMode) setGuideCard(narrative.title, narrative.story);
+        exploreRunButton.disabled = false;
+        exploreRunButton.textContent = text('createPortal');
+        syncExploreAvailability();
+        void runExploreGeneration(enrichedNode);
+      } catch (error) {
+        await upsertTourNode({ ...pendingNode, status: 'failed', error: error.message || text('generationFailed') });
+        activeExploreNodeId = '';
+        throw error;
+      }
+    }
+
+    async function runExploreGeneration(pendingNode) {
+      activeExploreNodeId = pendingNode.id;
+      canceledNodeIds.delete(pendingNode.id);
+      await upsertTourNode({ ...pendingNode, status: 'pending', imageDataUrl: '' });
+      setExploreStatus(text('generating'));
+      const sourceBlob = await dataUrlToBlob(pendingNode.coverDataUrl);
+      const request = pendingNode.kind === 'image'
+        ? callBuiltInImageEdit(sourceBlob, pendingNode.optimizedPrompt, pendingNode.imageSize)
+        : callBuiltInImageGeneration(pendingNode.optimizedPrompt);
+      void request
+        .then(async (imageDataUrl) => {
+          if (canceledNodeIds.has(pendingNode.id)) return;
+          await upsertTourNode({ ...pendingNode, status: 'ready', imageDataUrl, completedAt: new Date().toISOString() });
+          if (exploreMode) showGuideForNode({ ...pendingNode, status: 'ready', imageDataUrl });
+          setExploreStatus(text('generated'));
+          showToast(text('toasts.portalReady'));
+        })
+        .catch(async (error) => {
+          if (canceledNodeIds.has(pendingNode.id)) return;
+          await upsertTourNode({ ...pendingNode, status: 'failed', error: error.message || text('generationFailed') });
+          setExploreStatus(text('generationFailed'));
+          showToast(error.message || text('generationFailed'));
+        })
+        .finally(() => {
+          if (activeExploreNodeId === pendingNode.id) activeExploreNodeId = '';
+          exploreRunButton.disabled = false;
+          exploreRunButton.textContent = text('createPortal');
+          syncExploreAvailability();
+        });
+    }
+
+    async function pollExploreJobs() {
+      return [];
+    }
+
+    function startJobPolling() {
+      jobPollTimer = 0;
+    }
+
+    function stopJobPolling() {
+      window.clearInterval(jobPollTimer);
+      jobPollTimer = 0;
+    }
+
+    function sanitizeTourNode(node) {
+      const copy = { ...node };
+      delete copy.apiKey;
+      delete copy.key;
+      return copy;
+    }
+
+    function tourHtmlDocument(nodes) {
+      const nodesJson = JSON.stringify(nodes.map(sanitizeTourNode)).replace(/</g, '\\u003c');
+      const exportCopy = text('export');
+      const exportLang = currentLanguage === 'en' ? 'en' : 'zh-CN';
+      return `<!doctype html>
+<html lang="${exportLang}">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>${exportCopy.title}</title>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.css">
+  <style>
+    * { box-sizing: border-box; }
+    html, body { width: 100%; height: 100%; margin: 0; overflow: hidden; font-family: "Avenir Next", "Segoe UI", sans-serif; color: #18202b; background: #f4f7fa; }
+    .tour { display: grid; grid-template-columns: minmax(220px, 280px) 1fr; width: 100vw; height: 100vh; }
+    .map { padding: 18px; border-right: 1px solid rgba(24,32,43,.1); background: rgba(255,255,255,.8); backdrop-filter: blur(18px); overflow: auto; }
+    h1 { margin: 0 0 14px; font-size: 20px; }
+    .credit { margin-top: 14px; color: #87909d; font-size: 11px; font-weight: 600; }
+    .node { display: grid; grid-template-columns: 72px 1fr; gap: 10px; width: 100%; margin: 0 0 10px; padding: 8px; border: 1px solid rgba(24,32,43,.1); border-radius: 8px; background: #fff; color: inherit; text-align: left; cursor: pointer; }
+    .node.is-active { border-color: rgba(23,184,107,.42); box-shadow: 0 0 0 4px rgba(23,184,107,.1); }
+    .node img { width: 72px; height: 46px; object-fit: cover; border-radius: 6px; }
+    .title { display: block; font-size: 13px; font-weight: 700; }
+    .prompt, .story { display: block; margin-top: 4px; color: #87909d; font-size: 11px; line-height: 1.3; }
+    .story { color: #4c5663; }
+    .stage { position: relative; min-width: 0; min-height: 0; }
+    #viewer { width: 100%; height: 100%; }
+    #portals { position: absolute; inset: 0; pointer-events: none; }
+    .portal { position: absolute; display: grid; grid-template-columns: 58px 1fr; gap: 8px; width: 190px; padding: 7px; border: 1px solid rgba(24,32,43,.12); border-radius: 10px; background: rgba(255,255,255,.84); box-shadow: 0 12px 32px rgba(31,43,59,.12); transform: translate(-50%,-50%); pointer-events: auto; cursor: pointer; }
+    .portal img { width: 58px; height: 44px; object-fit: cover; border-radius: 7px; }
+    .portal strong, .portal span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .portal strong { font-size: 12px; }
+    .portal span { color: #87909d; font-size: 11px; }
+    #back { position: absolute; top: 18px; left: 50%; display: none; min-height: 34px; padding: 0 12px; border: 1px solid rgba(24,32,43,.12); border-radius: 999px; background: rgba(255,255,255,.82); transform: translateX(-50%); cursor: pointer; }
+    #imagePreview { position: absolute; inset: 40px; display: none; place-items: center; background: rgba(255,255,255,.86); backdrop-filter: blur(18px); }
+    #imagePreview img { max-width: 100%; max-height: 100%; border-radius: 10px; }
+    @media (max-width: 760px) { .tour { grid-template-columns: 1fr; grid-template-rows: 1fr 150px; } .map { order: 2; display: flex; gap: 10px; border-right: 0; border-top: 1px solid rgba(24,32,43,.1); } h1 { display: none; } .node { min-width: 220px; margin: 0; } }
+  </style>
+</head>
+<body>
+  <main class="tour">
+    <aside class="map"><h1>${exportCopy.title}</h1><div id="nodes"></div><p class="credit">${exportCopy.credit}</p></aside>
+    <section class="stage"><section id="viewer"></section><div id="portals"></div><button id="back" type="button">${exportCopy.back}</button><div id="imagePreview"><img alt="${exportCopy.imageAlt}"></div></section>
+  </main>
+  <script src="https://cdn.jsdelivr.net/npm/pannellum@2.5.6/build/pannellum.js"><\/script>
+  <script>
+	    const nodes = ${nodesJson};
+	    let viewer;
+	    let activeId = nodes[0]?.id;
+	    let stack = [];
+	    let portalTimer = 0;
+	    function title(node) { return !node.parentNodeId ? '${text('rootPanorama')}' : (node.title || node.prompt || '${text('nodePortal')}').slice(0, 18); }
+    function render(activeId) {
+      const list = document.getElementById('nodes');
+      list.textContent = '';
+      nodes.forEach((node) => {
+        const button = document.createElement('button');
+        const image = document.createElement('img');
+        const body = document.createElement('span');
+        const name = document.createElement('span');
+        const prompt = document.createElement('span');
+        const story = document.createElement('span');
+        button.className = 'node' + (node.id === activeId ? ' is-active' : '');
+        image.src = node.coverDataUrl || node.imageDataUrl;
+        image.alt = '';
+        name.className = 'title';
+        name.textContent = title(node);
+        prompt.className = 'prompt';
+        prompt.textContent = node.landmark || node.prompt || '';
+        story.className = 'story';
+        story.textContent = node.story || '';
+        body.append(name, prompt, story);
+        button.append(image, body);
+        button.addEventListener('click', () => jump(node.id));
+        list.appendChild(button);
+      });
+    }
+    function normalizeYawDelta(value) { return ((value + 540) % 360) - 180; }
+    function renderPortals() {
+      const portals = document.getElementById('portals');
+      portals.textContent = '';
+      if (!viewer) return;
+	      nodes.filter((node) => node.parentNodeId === activeId).forEach((node) => {
+        const button = document.createElement('button');
+        const image = document.createElement('img');
+        const body = document.createElement('span');
+        const name = document.createElement('strong');
+        const kind = document.createElement('span');
+        const camera = node.portalCamera || node.camera || {};
+        const hfov = viewer.getHfov();
+        const yawDelta = normalizeYawDelta((camera.yaw || 0) - viewer.getYaw());
+        const pitchDelta = (camera.pitch || 0) - viewer.getPitch();
+        if (Math.abs(yawDelta) > hfov / 2 + 10 || Math.abs(pitchDelta) > 42) return;
+        button.className = 'portal';
+        button.style.left = (50 + (yawDelta / hfov) * 100) + '%';
+        button.style.top = (50 - (pitchDelta / 84) * 100) + '%';
+        image.src = node.coverDataUrl || node.imageDataUrl;
+        name.textContent = title(node);
+        kind.textContent = node.kind === 'image' ? '${exportCopy.viewImage}' : '${exportCopy.enterPanorama}';
+        body.append(name, kind);
+        button.append(image, body);
+        button.addEventListener('click', () => {
+	          if (node.kind === 'image') return openImage(node);
+	          stack.push(activeId);
+	          load(node.id);
+        });
+        portals.appendChild(button);
+      });
+      document.getElementById('back').style.display = stack.length ? 'inline-flex' : 'none';
+    }
+    function load(id) {
+      const node = nodes.find((item) => item.id === id) || nodes[0];
+      activeId = node.id;
+      if (viewer) viewer.destroy();
+      viewer = pannellum.viewer('viewer', { type: 'equirectangular', panorama: node.imageDataUrl, autoLoad: true, showControls: false, yaw: node.camera?.yaw || 0, pitch: node.camera?.pitch || 0, hfov: node.camera?.hfov || 100 });
+	      render(node.id);
+	      window.clearInterval(portalTimer);
+	      portalTimer = window.setInterval(renderPortals, 700);
+	    }
+	    function openImage(node) {
+	      document.querySelector('#imagePreview img').src = node.imageDataUrl;
+	      document.getElementById('imagePreview').style.display = 'grid';
+	    }
+	    function jump(id) {
+	      const node = nodes.find((item) => item.id === id);
+	      if (node?.kind === 'image') return openImage(node);
+	      stack = [];
+	      load(id);
+    }
+    document.getElementById('back').addEventListener('click', () => {
+      const id = stack.pop();
+      if (id) load(id);
+    });
+    document.getElementById('imagePreview').addEventListener('click', () => {
+      document.getElementById('imagePreview').style.display = 'none';
+    });
+    load(nodes[0].id);
+  <\/script>
+</body>
+</html>`;
+    }
+
+    function openTourExportPreview() {
+      const readyNodes = currentProjectReadyNodes();
+      if (!readyNodes.length) {
+        showToast(text('toasts.noExportNodes'));
+        return;
+      }
+      tourExportSummary.textContent = text('toasts.exportSummary', { count: readyNodes.length });
+      tourExportPreview.classList.add('is-visible');
+      hideAiPanel();
+      hideFovPanel();
+    }
+
+    function closeTourExportPreview() {
+      tourExportPreview.classList.remove('is-visible');
+    }
+
+    async function clearLocalTourData() {
+      const nodes = currentProjectNodes().filter((node) => node.parentNodeId);
+      for (const node of nodes) {
+        await upsertTourNode({ ...node, status: 'canceled' });
+      }
+      tourNodes = tourNodes.filter((node) => node.projectId !== currentProjectId || !node.parentNodeId);
+      currentNodeId = rootNodeId();
+      navigationStack = [];
+      renderTourMap();
+      tourMapPanel.classList.remove('is-visible');
+      showToast(text('toasts.tourCleared'));
+    }
+
+    function confirmTourExport() {
+      closeTourExportPreview();
+      exportTourHtml();
+    }
+
+    function toggleAboutPanel() {
+      aboutPanel.classList.toggle('is-visible');
+    }
+
+    function closeAboutPanel() {
+      aboutPanel.classList.remove('is-visible');
+    }
+
+    function exportTourHtml() {
+      const readyNodes = currentProjectReadyNodes();
+      if (!readyNodes.length) {
+        showToast(text('toasts.noExportNodes'));
+        return;
+      }
+      const blob = new Blob([tourHtmlDocument(readyNodes)], { type: 'text/html' });
+      downloadBlob(blob, `panomap-ai-tour-${timestamp()}.html`);
+      showToast(text('toasts.tourExported'));
+    }
+
+    function cameraState() {
+      if (!viewer) throw new Error('WebGL renderer not ready');
+      return {
+        hfov: viewer.getHfov(),
+        pitch: viewer.getPitch(),
+        yaw: viewer.getYaw()
+      };
+    }
+
+    function dot(a, b) {
+      return a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+    }
+
+    function smoothAlpha(edge) {
+      return Math.max(0, Math.min(1, edge / 0.14));
+    }
+
+    async function patchPanoramaImage(editedDataUrl, camera) {
+      const baseBitmap = await createImageBitmap(sourceFile);
+      const editBitmap = await createImageBitmap(await dataUrlToBlob(editedDataUrl));
+      const canvas = document.createElement('canvas');
+      canvas.width = baseBitmap.width;
+      canvas.height = baseBitmap.height;
+      const context = canvas.getContext('2d');
+      context.drawImage(baseBitmap, 0, 0);
+      const base = context.getImageData(0, 0, canvas.width, canvas.height);
+      const editCanvas = document.createElement('canvas');
+      editCanvas.width = editBitmap.width;
+      editCanvas.height = editBitmap.height;
+      const editContext = editCanvas.getContext('2d');
+      editContext.drawImage(editBitmap, 0, 0);
+      const edit = editContext.getImageData(0, 0, editCanvas.width, editCanvas.height);
+      const yaw = camera.yaw * Math.PI / 180;
+      const pitch = camera.pitch * Math.PI / 180;
+      const hfov = camera.hfov * Math.PI / 180;
+      const vfov = 2 * Math.atan(Math.tan(hfov / 2) * editCanvas.height / editCanvas.width);
+      const forward = [Math.cos(pitch) * Math.sin(yaw), Math.sin(pitch), Math.cos(pitch) * Math.cos(yaw)];
+      const right = [Math.cos(yaw), 0, -Math.sin(yaw)];
+      const up = [
+        -Math.sin(pitch) * Math.sin(yaw),
+        Math.cos(pitch),
+        -Math.sin(pitch) * Math.cos(yaw)
+      ];
+
+      for (let y = 0; y < canvas.height; y += 1) {
+        const lat = (0.5 - y / canvas.height) * Math.PI;
+        const cosLat = Math.cos(lat);
+        for (let x = 0; x < canvas.width; x += 1) {
+          const lon = (x / canvas.width - 0.5) * Math.PI * 2;
+          const dir = [cosLat * Math.sin(lon), Math.sin(lat), cosLat * Math.cos(lon)];
+          const zc = dot(dir, forward);
+          if (zc <= 0) continue;
+          const nx = dot(dir, right) / (zc * Math.tan(hfov / 2));
+          const ny = dot(dir, up) / (zc * Math.tan(vfov / 2));
+          const edge = 1 - Math.max(Math.abs(nx), Math.abs(ny));
+          if (edge <= 0) continue;
+          const sx = Math.round((nx + 1) * 0.5 * (editCanvas.width - 1));
+          const sy = Math.round((1 - (ny + 1) * 0.5) * (editCanvas.height - 1));
+          const sourceIndex = (sy * editCanvas.width + sx) * 4;
+          const targetIndex = (y * canvas.width + x) * 4;
+          const alpha = smoothAlpha(edge);
+          for (let channel = 0; channel < 3; channel += 1) {
+            base.data[targetIndex + channel] =
+              base.data[targetIndex + channel] * (1 - alpha) + edit.data[sourceIndex + channel] * alpha;
+          }
+        }
+      }
+
+      context.putImageData(base, 0, 0);
+      baseBitmap.close();
+      editBitmap.close();
+      return new Promise((resolve) => canvas.toBlob(resolve, 'image/png'));
+    }
+
+    async function patchPanoramaWithViewEdit() {
+      if (!sourceFile || !viewer || activeMode === 'raw') throw new Error(text('toasts.needView'));
+      const camera = cameraState();
+      const editedDataUrl = await editCurrentView('redraw', { toast: false });
+      const blob = await patchPanoramaImage(editedDataUrl, camera);
+      if (!blob) throw new Error(text('toasts.patchFailed'));
+      const file = new File([blob], `panomap-ai-patched-${timestamp()}.png`, { type: 'image/png' });
+      loadFile(file, camera);
+      showToast(text('toasts.patched'));
+    }
+
+    async function runAiAction() {
+      const showsLoading = aiMode !== 'explore';
+      aiRunButton.disabled = true;
+      if (showsLoading) setLoading(true);
+      try {
+        if (aiMode === 'generate') await generateAiPanorama();
+        if (aiMode === 'redraw') await editCurrentView('redraw');
+        if (aiMode === 'clarify') await editCurrentView('clarify');
+        if (aiMode === 'patch') await patchPanoramaWithViewEdit();
+        if (aiMode === 'explore') await createExploreNode();
+      } catch (error) {
+        showToast(error.message || text('toasts.aiFailed'));
+      } finally {
+        aiRunButton.disabled = false;
+        if (showsLoading) setLoading(false);
+      }
+    }
+
+    async function downloadAiResult() {
+      if (!aiResultDataUrl) return;
+      downloadBlob(await dataUrlToBlob(aiResultDataUrl), `panomap-ai-${timestamp()}.png`);
+    }
+
+    async function copyAiResult() {
+      if (!aiResultDataUrl) return;
+      const copied = await copyPngToClipboard(await dataUrlToBlob(aiResultDataUrl));
+      showToast(copied ? text('toasts.aiCopied') : text('toasts.clipboardUnavailable'));
+    }
+
+    async function captureSphere() {
+      await exportPng(await currentViewPngBlob());
+    }
+
+    async function captureRaw() {
+      await exportPng(await currentRawPngBlob());
+    }
+
+    async function capture() {
+      if (!sourceFile) return;
+      shotButton.classList.add('is-capturing');
+      setLoading(true);
+      try {
+        if (activeMode === 'raw') {
+          await captureRaw();
+        } else {
+          await captureSphere();
+        }
+        shotButton.classList.add('is-flashing');
+        window.setTimeout(() => shotButton.classList.remove('is-flashing'), 560);
+      } catch (error) {
+        showToast(text('toasts.screenshotUnavailable'));
+      } finally {
+        shotButton.classList.remove('is-capturing');
+        setLoading(false);
+      }
+    }
+
+    function fullscreenElement() {
+      return document.fullscreenElement || document.webkitFullscreenElement || null;
+    }
+
+    function fullscreenRequest() {
+      return app.requestFullscreen || app.webkitRequestFullscreen || null;
+    }
+
+    function fullscreenExit() {
+      return document.exitFullscreen || document.webkitExitFullscreen || null;
+    }
+
+    function afterFullscreenCall(result) {
+      if (result && typeof result.catch === 'function') {
+        result.catch(() => showToast(text('toasts.enterFullscreenFailed')));
+      }
+    }
+
+    function toggleFullscreen() {
+      if (!fullscreenElement()) {
+        const request = fullscreenRequest();
+        if (!request) {
+          showToast(text('toasts.fullscreenUnavailable'));
+          return;
+        }
+        afterFullscreenCall(request.call(app));
+        return;
+      }
+      const exit = fullscreenExit();
+      if (exit) exit.call(document);
+    }
+
+    function syncFullscreenState() {
+      fullscreenButton.classList.toggle('is-active', Boolean(fullscreenElement()));
+    }
+
+    uploadButton.addEventListener('click', () => fileInput.click());
+    quickAiButton.addEventListener('click', (event) => {
+      event.stopPropagation();
+      setAiMode('generate');
+      aiPanelAnchor = quickAiButton;
+      positionAiPanel(aiPanelAnchor);
+      aiPanel.classList.add('is-visible');
+      aiButton.classList.add('is-active');
+      hideFovPanel();
+      exitExploreMode();
+      aiPrompt.focus();
+    });
+    dropTarget.addEventListener('click', (event) => {
+      if (!event.target.closest('button')) fileInput.click();
+    });
+    dropTarget.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        fileInput.click();
+      }
+    });
+    fileInput.addEventListener('change', () => {
+      const file = fileInput.files && fileInput.files[0];
+      if (file) loadFile(file);
+    });
+
+    ['dragenter', 'dragover'].forEach((name) => {
+      dropTarget.addEventListener(name, (event) => {
+        event.preventDefault();
+        dropTarget.classList.add('is-dragging');
+      });
+    });
+
+    ['dragleave', 'drop'].forEach((name) => {
+      dropTarget.addEventListener(name, (event) => {
+        event.preventDefault();
+        dropTarget.classList.remove('is-dragging');
+      });
+    });
+
+    dropTarget.addEventListener('drop', (event) => {
+      const file = event.dataTransfer.files && event.dataTransfer.files[0];
+      if (file) loadFile(file);
+    });
+
+    function handlePaste(event) {
+      const files = Array.from(event.clipboardData.files || []);
+      const fileFromItems = Array.from(event.clipboardData.items || [])
+        .find((item) => item.kind === 'file' && ['image/jpeg', 'image/png', 'image/webp'].includes(item.type));
+      const file = files.find(isSupportedImage) || (fileFromItems && fileFromItems.getAsFile());
+      if (!file) return;
+      event.preventDefault();
+      loadFile(file);
+    }
+
+    viewerEl.addEventListener('pointerdown', beginCanvasPointer);
+    rawView.addEventListener('pointerdown', beginCanvasPointer);
+    window.addEventListener('pointermove', trackCanvasPointer);
+    window.addEventListener('pointerup', endCanvasPointer);
+    window.addEventListener('pointercancel', endCanvasPointer);
+    window.addEventListener('paste', handlePaste);
+    window.addEventListener('resize', () => {
+      if (aiPanel.classList.contains('is-visible')) positionAiPanel(aiPanelAnchor);
+      renderPortals();
+    });
+    document.addEventListener('fullscreenchange', syncFullscreenState);
+    document.addEventListener('webkitfullscreenchange', syncFullscreenState);
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) startJobPolling();
+    });
+
+    function bindFovButton(button, mode) {
+      button.addEventListener('pointerdown', () => {
+        if (!sourceFile) return;
+        fovLongPressOpened = false;
+        window.clearTimeout(longPressTimer);
+        longPressTimer = window.setTimeout(() => {
+          fovLongPressOpened = true;
+          if (activeMode !== mode) setMode(mode);
+          showFovPanel();
+        }, 360);
+      });
+      button.addEventListener('pointerup', () => window.clearTimeout(longPressTimer));
+      button.addEventListener('pointercancel', () => window.clearTimeout(longPressTimer));
+      button.addEventListener('click', () => {
+        if (fovLongPressOpened) {
+          fovLongPressOpened = false;
+          return;
+        }
+        if (activeMode === mode) {
+          toggleFovPanel();
+          return;
+        }
+        setMode(mode);
+      });
+    }
+
+    bindFovButton(correctedButton, 'corrected');
+    bindFovButton(immersiveButton, 'immersive');
+    rawButton.addEventListener('click', () => setMode('raw'));
+    fovSlider.addEventListener('input', () => setFovValue(fovSlider.value));
+    aiButton.addEventListener('click', toggleAiPanel);
+    exploreButton.addEventListener('click', toggleExploreMode);
+    portalToggleButton.addEventListener('click', () => {
+      portalsVisible = !portalsVisible;
+      portalToggleButton.classList.toggle('is-active', portalsVisible);
+      renderPortals();
+      updateTooltips();
+    });
+    tourMapButton.addEventListener('click', () => {
+      tourMapPanel.classList.toggle('is-visible');
+      if (tourMapPanel.classList.contains('is-visible')) collapseExplorePanel();
+      syncExplorePill();
+      hideAiPanel();
+      hideFovPanel();
+      updateTooltips();
+    });
+    exploreCloseButton.addEventListener('click', exitExploreMode);
+    explorePill.addEventListener('click', expandExplorePanel);
+    exploreAnalyzeButton.addEventListener('click', () => {
+      analyzeExploreView().catch((error) => showToast(error.message || text('toasts.analyzeFailed')));
+    });
+    exploreRunButton.addEventListener('click', () => {
+      createExploreNode().catch((error) => {
+        activeExploreNodeId = '';
+        exploreRunButton.disabled = false;
+        exploreRunButton.textContent = text('createPortal');
+        setExploreStatus(text('generationFailed'));
+        syncExploreAvailability();
+        showToast(error.message || text('toasts.createFailed'));
+      });
+    });
+    aiModeButtons.forEach((button) => {
+      button.addEventListener('click', () => setAiMode(button.dataset.aiMode));
+    });
+    aiPresetButtons.forEach((button) => {
+      button.addEventListener('click', () => insertPromptPreset(button));
+    });
+    aiPrompt.addEventListener('input', syncPresetButtons);
+    aboutButton.addEventListener('click', toggleAboutPanel);
+    aboutCloseButton.addEventListener('click', closeAboutPanel);
+    [exploreKindPanorama, exploreKindImage].forEach((input) => input.addEventListener('change', syncExploreKindUi));
+    aiRunButton.addEventListener('click', runAiAction);
+    aiDownloadButton.addEventListener('click', downloadAiResult);
+    aiCopyButton.addEventListener('click', copyAiResult);
+    tourMapCloseButton.addEventListener('click', () => {
+      tourMapPanel.classList.remove('is-visible');
+      syncExplorePill();
+    });
+    tourClearButton.addEventListener('click', clearLocalTourData);
+    tourExportButton.addEventListener('click', openTourExportPreview);
+    tourExportCancelButton.addEventListener('click', closeTourExportPreview);
+    tourExportConfirmButton.addEventListener('click', confirmTourExport);
+    backSceneButton.addEventListener('click', () => {
+      returnToPreviousScene().catch((error) => showToast(error.message || text('toasts.returnFailed')));
+    });
+    portalPreviewCloseButton.addEventListener('click', () => {
+      portalPreview.classList.remove('is-visible');
+      syncExplorePill();
+    });
+    portalPreviewDownloadButton.addEventListener('click', async () => {
+      if (!portalPreviewDataUrl) return;
+      downloadBlob(await dataUrlToBlob(portalPreviewDataUrl), `panomap-ai-view-${timestamp()}.png`);
+    });
+    portalPreviewCopyButton.addEventListener('click', async () => {
+      if (!portalPreviewDataUrl) return;
+      await navigator.clipboard.write([new ClipboardItem({ 'image/png': await dataUrlToBlob(portalPreviewDataUrl) })]);
+      showToast(currentLanguage === 'en' ? 'View image copied' : '视角图已复制');
+    });
+    [langZhButton, langEnButton].forEach((button) => {
+      button.addEventListener('click', () => applyLanguage(button.dataset.lang));
+    });
+    monoButton.addEventListener('click', () => {
+      monoMode = !monoMode;
+      updateImageEffects();
+    });
+    enhanceButton.addEventListener('click', () => {
+      enhanceMode = !enhanceMode;
+      updateImageEffects();
+    });
+    shotButton.addEventListener('click', capture);
+    resetButton.addEventListener('click', resetView);
+    fullscreenButton.addEventListener('click', toggleFullscreen);
+    clearButton.addEventListener('click', clearImage);
+
+    window.addEventListener('keydown', (event) => {
+      if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (event.target.closest('input, textarea')) return;
+      const key = event.key.toLowerCase();
+      if (key === '1') setMode('corrected');
+      if (key === '2') setMode('immersive');
+      if (key === '3') setMode('raw');
+      if (key === 'a') toggleAiPanel();
+      if (key === 'e') toggleExploreMode();
+      if (key === 'd') setMode(activeMode === 'corrected' ? 'immersive' : 'corrected');
+      if (key === 'm') {
+        monoMode = !monoMode;
+        updateImageEffects();
+      }
+      if (key === 'h') {
+        enhanceMode = !enhanceMode;
+        updateImageEffects();
+      }
+      if (key === 's') capture();
+      if (key === 'r') resetView();
+      if (key === 'f') toggleFullscreen();
+      if (key === 'c') clearImage();
+    });
+    applyLanguage(currentLanguage);
+    syncPresetButtons();
+    syncExploreKindUi();
+    syncAiAvailability();
+    updateTooltips();
+    portalToggleButton.classList.add('is-active');
+    window.requestAnimationFrame(updatePortalPositions);
+    restoreTourState().catch((error) => showToast(error.message || text('toasts.restoreFailed')));
+  </script>
+</body>
+</html>
