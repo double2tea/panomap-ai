@@ -7,7 +7,8 @@ const html = readFileSync(new URL('./index.html', import.meta.url), 'utf8');
 test('ai entrypoint is present in the compact toolbar', () => {
   assert.match(html, /id="aiButton"/);
   assert.match(html, /id="aiPanel"/);
-  assert.match(html, /AI READY/);
+  assert.match(html, /AI SETUP/);
+  assert.match(html, /aiReady: 'AI READY'/);
 });
 
 test('language switcher provides Chinese and English interface copy', () => {
@@ -91,16 +92,21 @@ test('mobile layout wraps toolbar and keeps floating panels above it', () => {
   assert.match(mobileCss, /\.tour-map-panel,[\s\S]*?\.portal-preview \{[\s\S]*?bottom: 126px;[\s\S]*?overflow: auto;/);
 });
 
-test('ai uses built-in worker service without exposing provider key controls', () => {
-  assert.match(html, /WORKER_AI_SERVICE_BASE_URL = 'https:\/\/panoviewer-ai-worker\.[^']+'/);
+test('ai uses user configured worker endpoint without exposing provider keys', () => {
+  assert.match(html, /const AI_WORKER_URL_STORAGE = 'panomap-ai\.ai-worker-url'/);
+  assert.match(html, /id="aiWorkerUrlInput"/);
+  assert.match(html, /id="aiSaveWorkerUrlButton"/);
+  assert.match(html, /function requireAiWorkerUrl\(\)/);
   assert.doesNotMatch(html, /function aiServiceBaseUrl\(\)/);
-  assert.match(html, /fetch\(`\$\{WORKER_AI_SERVICE_BASE_URL\}\$\{path\}`/);
+  assert.match(html, /fetch\(`\$\{requireAiWorkerUrl\(\)\}\$\{path\}`/);
   assert.match(html, /async function callBuiltInImageGeneration/);
   assert.match(html, /async function callBuiltInImageEdit/);
   assert.match(html, /\/v1\/pano\/generate/);
   assert.match(html, /\/v1\/view\/edit/);
+  assert.doesNotMatch(html, /WORKER_AI_SERVICE_BASE_URL/);
+  assert.doesNotMatch(html, /panoviewer-ai-worker\.double-teatu\.workers\.dev/);
   assert.doesNotMatch(html, /AI_WORKER_BASE_URL/);
-  assert.doesNotMatch(html, /TWELVE_API_BASE_URL = 'https:\/\/cdn\.12ai\.org'/);
+  assert.doesNotMatch(html, /IMAGE_API_KEY/);
   assert.doesNotMatch(html, /TWELVE_API_KEY_STORAGE/);
   assert.doesNotMatch(html, /id="aiApiKey"/);
   assert.doesNotMatch(html, /12API Key/);
@@ -108,7 +114,7 @@ test('ai uses built-in worker service without exposing provider key controls', (
   assert.doesNotMatch(html, /\/v1\/explore\/jobs/);
 });
 
-test('ai worker integration functions are replaced by immersive 12api flow', () => {
+test('ai worker integration functions support immersive generation flow', () => {
   assert.match(html, /async function optimizeAiIntent/);
   assert.match(html, /async function generateAiPanorama/);
   assert.match(html, /async function editCurrentView/);
@@ -226,8 +232,9 @@ test('explore uses portals and a separate tour map instead of the old spatial tr
   assert.doesNotMatch(html, /空间足迹/);
 });
 
-test('built-in ai hides provider settings and still keeps immersive node metadata', () => {
-  assert.doesNotMatch(html, /id="aiSettingsToggle"/);
+test('ai panel configures worker endpoint only and still keeps immersive node metadata', () => {
+  assert.match(html, /id="aiSettingsToggle"/);
+  assert.match(html, /id="aiWorkerUrlInput"/);
   assert.doesNotMatch(html, /id="aiApiKey"/);
   assert.doesNotMatch(html, /id="aiImageModel"/);
   assert.doesNotMatch(html, /id="aiLlmModel"/);

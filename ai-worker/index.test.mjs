@@ -18,8 +18,11 @@ function jsonRequest(path, body, origin = 'https://panoviewer-e65.pages.dev') {
 
 function env(overrides = {}) {
   return {
-    TWELVE_API_KEY: 'test-key',
-    TWELVE_API_BASE_URL: 'https://upstream.test/v1',
+    IMAGE_API_KEY: 'test-key',
+    IMAGE_API_BASE_URL: 'https://upstream.test/v1',
+    IMAGE_MODEL: 'gpt-image-1.5',
+    IMAGE_GENERATION_SIZE: '1536x1024',
+    IMAGE_EDIT_SIZE: '1536x1024',
     DAILY_IMAGE_LIMIT: '2',
     EXPLORE_JOBS: kvStore(),
     PUBLIC_ALLOWED_ORIGIN: 'https://panoviewer-e65.pages.dev',
@@ -81,10 +84,10 @@ test('pano generation calls gpt image generation with panorama prompt', async ()
   const body = await response.json();
 
   assert.equal(response.status, 200);
-  assert.equal(upstreamBody.model, 'gpt-image-2');
-  assert.equal(upstreamBody.size, '3072x1536');
+  assert.equal(upstreamBody.model, 'gpt-image-1.5');
+  assert.equal(upstreamBody.size, '1536x1024');
   assert.equal(upstreamBody.quality, 'high');
-  assert.equal(upstreamBody.response_format, 'b64_json');
+  assert.equal(upstreamBody.response_format, undefined);
   assert.match(upstreamBody.prompt, /equirectangular 360 panorama/);
   assert.equal(body.imageDataUrl, pngDataUrl);
 });
@@ -107,10 +110,10 @@ test('view edit sends source image as multipart form data', async () => {
   const body = await response.json();
 
   assert.equal(response.status, 200);
-  assert.equal(upstreamForm.get('model'), 'gpt-image-2');
-  assert.equal(upstreamForm.get('size'), '3072x1728');
+  assert.equal(upstreamForm.get('model'), 'gpt-image-1.5');
+  assert.equal(upstreamForm.get('size'), '1536x1024');
   assert.equal(upstreamForm.get('quality'), 'high');
-  assert.equal(upstreamForm.get('response_format'), 'b64_json');
+  assert.equal(upstreamForm.get('response_format'), null);
   assert.match(upstreamForm.get('prompt'), /make the building sharper/);
   assert.equal(body.imageDataUrl, pngDataUrl);
 });
@@ -122,12 +125,49 @@ test('missing api key returns explicit server error', async () => {
 
   const response = await worker.fetch(
     jsonRequest('/v1/pano/generate', { prompt: 'city' }),
-    env({ TWELVE_API_KEY: '' })
+    env({ IMAGE_API_KEY: '' })
   );
   const body = await response.json();
 
   assert.equal(response.status, 500);
-  assert.equal(body.error, 'Missing TWELVE_API_KEY.');
+  assert.equal(body.error, 'Missing IMAGE_API_KEY.');
+});
+
+test('image provider can be configured for openai compatible services', async () => {
+  let upstreamBody;
+  let upstreamForm;
+  const worker = workerWithFetch(async (_url, init) => {
+    if (init.body instanceof FormData) {
+      upstreamForm = init.body;
+    } else {
+      upstreamBody = JSON.parse(init.body);
+    }
+    return Response.json({ data: [{ b64_json: 'aGVsbG8=' }] });
+  });
+  const configuredEnv = env({
+    IMAGE_API_BASE_URL: 'https://cdn.12ai.org/v1',
+    IMAGE_MODEL: 'gpt-image-2',
+    IMAGE_GENERATION_SIZE: '3072x1536',
+    IMAGE_EDIT_SIZE: '3072x1728',
+    IMAGE_RESPONSE_FORMAT: 'b64_json'
+  });
+
+  await worker.fetch(jsonRequest('/v1/pano/generate', { prompt: 'city' }), configuredEnv);
+  await worker.fetch(
+    jsonRequest('/v1/view/edit', {
+      mode: 'redraw',
+      prompt: 'make the building sharper',
+      sourceImageDataUrl: pngDataUrl
+    }),
+    configuredEnv
+  );
+
+  assert.equal(upstreamBody.model, 'gpt-image-2');
+  assert.equal(upstreamBody.size, '3072x1536');
+  assert.equal(upstreamBody.response_format, 'b64_json');
+  assert.equal(upstreamForm.get('model'), 'gpt-image-2');
+  assert.equal(upstreamForm.get('size'), '3072x1728');
+  assert.equal(upstreamForm.get('response_format'), 'b64_json');
 });
 
 test('daily image limit returns 429', async () => {
@@ -236,8 +276,8 @@ test('explore job creates async task and resolves to ready image', async () => {
   assert.equal(queued.status, 'queued');
 
   await Promise.all(context.tasks);
-  assert.equal(upstreamForm.get('model'), 'gpt-image-2');
-  assert.equal(upstreamForm.get('size'), '3072x1536');
+  assert.equal(upstreamForm.get('model'), 'gpt-image-1.5');
+  assert.equal(upstreamForm.get('size'), '1536x1024');
   assert.match(upstreamForm.get('prompt'), /enter the selected building or area/);
 
   const doneResponse = await worker.fetch(

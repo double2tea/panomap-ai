@@ -1,7 +1,7 @@
-const DEFAULT_BASE_URL = 'https://cdn.12ai.org/v1';
-const DEFAULT_MODEL = 'gpt-image-2';
-const DEFAULT_SIZE = '3072x1536';
-const DEFAULT_EDIT_SIZE = '3072x1728';
+const DEFAULT_BASE_URL = 'https://api.openai.com/v1';
+const DEFAULT_MODEL = 'gpt-image-1.5';
+const DEFAULT_SIZE = '1536x1024';
+const DEFAULT_EDIT_SIZE = '1536x1024';
 const PANO_PROMPT_SUFFIX =
   'equirectangular 360 panorama, 2:1 aspect ratio, seamless horizontal wrap, no border';
 const EXPLORE_PROMPT_SUFFIX =
@@ -53,13 +53,34 @@ function corsHeaders(request, env) {
 }
 
 function readApiKey(env) {
-  const apiKey = String(env.TWELVE_API_KEY || '').trim();
-  if (!apiKey) throw Object.assign(new Error('Missing TWELVE_API_KEY.'), { status: 500 });
+  const apiKey = String(env.IMAGE_API_KEY || '').trim();
+  if (!apiKey) throw Object.assign(new Error('Missing IMAGE_API_KEY.'), { status: 500 });
   return apiKey;
 }
 
 function baseUrl(env) {
-  return String(env.TWELVE_API_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
+  return String(env.IMAGE_API_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
+}
+
+function imageModel(env) {
+  return String(env.IMAGE_MODEL || DEFAULT_MODEL).trim();
+}
+
+function generationSize(env) {
+  return String(env.IMAGE_GENERATION_SIZE || DEFAULT_SIZE).trim();
+}
+
+function editSize(env) {
+  return String(env.IMAGE_EDIT_SIZE || DEFAULT_EDIT_SIZE).trim();
+}
+
+function responseFormat(env) {
+  return String(env.IMAGE_RESPONSE_FORMAT || '').trim();
+}
+
+function withOptionalResponseFormat(body, env) {
+  const format = responseFormat(env);
+  return format ? { ...body, response_format: format } : body;
 }
 
 async function readJson(request) {
@@ -158,14 +179,13 @@ async function handleGenerate(request, env, fetchImpl, now) {
   await assertDailyImageLimit(request, env, now);
   const prompt = `${payload.prompt.trim()}. ${PANO_PROMPT_SUFFIX}`;
   const upstream = await callUpstream(fetchImpl, env, '/images/generations', {
-    body: JSON.stringify({
-      model: DEFAULT_MODEL,
+    body: JSON.stringify(withOptionalResponseFormat({
+      model: imageModel(env),
       n: 1,
       prompt,
       quality: 'high',
-      response_format: 'b64_json',
-      size: payload.size || DEFAULT_SIZE
-    }),
+      size: payload.size || generationSize(env)
+    }, env)),
     headers: {
       'content-type': 'application/json'
     },
@@ -187,16 +207,16 @@ async function handleEdit(request, env, fetchImpl, now) {
   const sourceBlob = dataUrlToBlob(payload.sourceImageDataUrl);
   await assertDailyImageLimit(request, env, now);
   const formData = new FormData();
-  formData.set('model', DEFAULT_MODEL);
+  formData.set('model', imageModel(env));
   formData.set(
     'prompt',
     payload.mode === 'clarify'
       ? `${payload.prompt.trim()}. Improve clarity and preserve the same composition.`
       : payload.prompt.trim()
   );
-  formData.set('size', payload.size || DEFAULT_EDIT_SIZE);
+  formData.set('size', payload.size || editSize(env));
   formData.set('quality', 'high');
-  formData.set('response_format', 'b64_json');
+  if (responseFormat(env)) formData.set('response_format', responseFormat(env));
   formData.set('image', sourceBlob, 'source.png');
   const upstream = await callUpstream(fetchImpl, env, '/images/edits', {
     body: formData,
@@ -230,11 +250,11 @@ async function runExploreJob(jobId, payload, env, fetchImpl) {
 
   try {
     const formData = new FormData();
-    formData.set('model', DEFAULT_MODEL);
+    formData.set('model', imageModel(env));
     formData.set('prompt', `${payload.prompt.trim()}. ${EXPLORE_PROMPT_SUFFIX}`);
-    formData.set('size', DEFAULT_SIZE);
+    formData.set('size', generationSize(env));
     formData.set('quality', 'high');
-    formData.set('response_format', 'b64_json');
+    if (responseFormat(env)) formData.set('response_format', responseFormat(env));
     formData.set('image', dataUrlToBlob(payload.sourceViewDataUrl), 'source-view.png');
     const upstream = await callUpstream(fetchImpl, env, '/images/edits', {
       body: formData,

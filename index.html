@@ -1931,7 +1931,7 @@
           <button class="is-active" id="langZhButton" type="button" data-lang="zh">中</button>
           <button id="langEnButton" type="button" data-lang="en">EN</button>
         </div>
-        <span class="badge"><span class="dot" aria-hidden="true"></span>AI READY</span>
+        <span class="badge" id="aiStatusBadge"><span class="dot" aria-hidden="true"></span>AI SETUP</span>
       </div>
     </header>
 
@@ -2130,6 +2130,16 @@
         <strong>创作工具</strong>
         <span>做图、修图和生成素材；不会创建画面内入口。</span>
       </div>
+      <div class="ai-settings is-open" id="aiSettings">
+        <button class="ai-settings-toggle" id="aiSettingsToggle" type="button">AI Worker</button>
+        <div class="ai-settings-grid">
+          <label class="ai-field">
+            <span id="aiWorkerUrlLabel">Worker URL</span>
+            <input id="aiWorkerUrlInput" type="url" placeholder="https://your-worker.workers.dev" autocomplete="off" spellcheck="false">
+          </label>
+          <button class="ai-action" id="aiSaveWorkerUrlButton" type="button">保存</button>
+        </div>
+      </div>
       <div class="ai-tabs" role="tablist" aria-label="AI 模式">
         <button class="ai-tab is-active" data-ai-mode="generate" type="button">生成全景</button>
         <button class="ai-tab" data-ai-mode="redraw" type="button">视角成片</button>
@@ -2251,6 +2261,7 @@
     const aboutBody = document.getElementById('aboutBody');
     const aboutAuthorLabel = document.getElementById('aboutAuthorLabel');
     const aboutContactLabel = document.getElementById('aboutContactLabel');
+    const aiStatusBadge = document.getElementById('aiStatusBadge');
     const loading = document.getElementById('loading');
     const toast = document.getElementById('toast');
     const toolbar = document.querySelector('.toolbar');
@@ -2264,6 +2275,11 @@
     const tourMapButton = document.getElementById('tourMapButton');
     const aiPanel = document.getElementById('aiPanel');
     const aiPrompt = document.getElementById('aiPrompt');
+    const aiSettings = document.getElementById('aiSettings');
+    const aiSettingsToggle = document.getElementById('aiSettingsToggle');
+    const aiWorkerUrlInput = document.getElementById('aiWorkerUrlInput');
+    const aiWorkerUrlLabel = document.getElementById('aiWorkerUrlLabel');
+    const aiSaveWorkerUrlButton = document.getElementById('aiSaveWorkerUrlButton');
     const aiPresets = document.getElementById('aiPresets');
     const aiModeHint = document.getElementById('aiModeHint');
     const aiSuggestions = document.getElementById('aiSuggestions');
@@ -2313,7 +2329,7 @@
     const fullscreenButton = document.getElementById('fullscreenButton');
     const clearButton = document.getElementById('clearButton');
     const controls = [correctedButton, immersiveButton, rawButton, monoButton, enhanceButton, exploreButton, portalToggleButton, tourMapButton, shotButton, resetButton, fullscreenButton, clearButton];
-    const WORKER_AI_SERVICE_BASE_URL = 'https://panoviewer-ai-worker.double-teatu.workers.dev';
+    const AI_WORKER_URL_STORAGE = 'panomap-ai.ai-worker-url';
     const LANGUAGE_STORAGE = 'panomap-ai.language';
     const I18N = {
       zh: {
@@ -2350,6 +2366,12 @@
         closeAbout: '关闭关于',
         aiPanelTitle: '创作工具',
         aiPanelDesc: '做图、修图和生成素材；不会创建画面内入口。',
+        aiSettingsTitle: 'AI Worker',
+        aiWorkerUrl: 'Worker URL',
+        aiWorkerPlaceholder: 'https://your-worker.workers.dev',
+        saveAiWorker: '保存 Worker',
+        aiReady: 'AI READY',
+        aiSetup: 'AI SETUP',
         aiModes: {
           generate: { label: '生成全景', action: '生成', hint: '描述你想生成的 360° 场景', placeholder: '例如：现代酒店大堂，清晨自然光，写实，适合 360° 全景' },
           redraw: { label: '视角成片', action: '生成', hint: '描述当前视角要生成成什么样的正常比例图片', placeholder: '例如：保留构图，增强玻璃幕墙细节，减少模糊' },
@@ -2432,7 +2454,9 @@
           promptRequired: '请输入 Prompt',
           explorePromptRequired: '请输入想进入的区域',
           aiFailed: 'AI 请求失败',
-          aiUnavailable: '内置 AI 服务暂不可用',
+          aiUnavailable: 'AI Worker 暂不可用',
+          aiSetupRequired: '请先配置自己的 AI Worker URL',
+          aiEndpointSaved: 'AI Worker 已保存',
           clipboardUnavailable: '当前浏览器无法写入剪贴板',
           aiCopied: 'AI 结果已复制到剪贴板',
           noExportNodes: '没有可导出的导览节点',
@@ -2490,6 +2514,12 @@
         closeAbout: 'Close about',
         aiPanelTitle: 'Create',
         aiPanelDesc: 'Generate, refine, or prepare assets without creating in-scene portals.',
+        aiSettingsTitle: 'AI Worker',
+        aiWorkerUrl: 'Worker URL',
+        aiWorkerPlaceholder: 'https://your-worker.workers.dev',
+        saveAiWorker: 'Save Worker',
+        aiReady: 'AI READY',
+        aiSetup: 'AI SETUP',
         aiModes: {
           generate: { label: 'Generate Panorama', action: 'Generate', hint: 'Describe the 360° scene you want to create', placeholder: 'Example: modern hotel lobby, morning natural light, realistic, 360 panorama' },
           redraw: { label: 'View Render', action: 'Generate', hint: 'Describe the normal-aspect image you want from the current view', placeholder: 'Example: keep the framing, sharpen glass facade details, reduce blur' },
@@ -2572,7 +2602,9 @@
           promptRequired: 'Enter a prompt',
           explorePromptRequired: 'Describe the area you want to enter',
           aiFailed: 'AI request failed',
-          aiUnavailable: 'Built-in AI service is unavailable',
+          aiUnavailable: 'AI Worker is unavailable',
+          aiSetupRequired: 'Configure your AI Worker URL first',
+          aiEndpointSaved: 'AI Worker saved',
           clipboardUnavailable: 'Clipboard write is unavailable',
           aiCopied: 'AI result copied',
           noExportNodes: 'No completed tour nodes to export',
@@ -2727,6 +2759,10 @@
       aiPanel.setAttribute('aria-label', text('aiPanelTitle'));
       setText(aiPanel.querySelector('.ai-panel-head strong'), text('aiPanelTitle'));
       setText(aiPanel.querySelector('.ai-panel-head span'), text('aiPanelDesc'));
+      setText(aiSettingsToggle, text('aiSettingsTitle'));
+      setText(aiWorkerUrlLabel, text('aiWorkerUrl'));
+      aiWorkerUrlInput.placeholder = text('aiWorkerPlaceholder');
+      setText(aiSaveWorkerUrlButton, text('saveAiWorker'));
       aiModeButtons.forEach((button) => {
         button.textContent = text(`aiModes.${button.dataset.aiMode}.label`);
       });
@@ -2775,6 +2811,7 @@
       updateTooltips();
       renderProjectLibrary();
       renderTourMap();
+      syncAiServiceState();
     }
 
     function isSupportedImage(file) {
@@ -3754,10 +3791,40 @@
       return result;
     }
 
+    function configuredAiWorkerUrl() {
+      return (localStorage.getItem(AI_WORKER_URL_STORAGE) || '').trim().replace(/\/+$/, '');
+    }
+
+    function syncAiServiceState() {
+      const hasWorker = Boolean(configuredAiWorkerUrl());
+      aiStatusBadge.replaceChildren(document.createElement('span'), document.createTextNode(hasWorker ? text('aiReady') : text('aiSetup')));
+      aiStatusBadge.firstElementChild.className = 'dot';
+      aiStatusBadge.firstElementChild.setAttribute('aria-hidden', 'true');
+      aiWorkerUrlInput.value = configuredAiWorkerUrl();
+    }
+
+    function saveAiWorkerUrl() {
+      const value = aiWorkerUrlInput.value.trim().replace(/\/+$/, '');
+      if (value) {
+        localStorage.setItem(AI_WORKER_URL_STORAGE, value);
+      } else {
+        localStorage.removeItem(AI_WORKER_URL_STORAGE);
+      }
+      syncAiServiceState();
+      showToast(text('toasts.aiEndpointSaved'));
+    }
+
+    function requireAiWorkerUrl() {
+      const url = configuredAiWorkerUrl();
+      if (!url) throw new Error(text('toasts.aiSetupRequired'));
+      return url;
+    }
+
     async function fetchBuiltInAi(path, init) {
       try {
-        return await fetch(`${WORKER_AI_SERVICE_BASE_URL}${path}`, init);
+        return await fetch(`${requireAiWorkerUrl()}${path}`, init);
       } catch (error) {
+        if (error.message === text('toasts.aiSetupRequired')) throw error;
         throw new Error(text('toasts.aiUnavailable'));
       }
     }
@@ -3767,23 +3834,23 @@
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
-          prompt: `${prompt.trim()}。${text('panoPromptSuffix')}。${text('promptGuard')}`,
-          size: '3072x1536'
+          prompt: `${prompt.trim()}。${text('panoPromptSuffix')}。${text('promptGuard')}`
         })
       });
       return (await readJsonResponse(response)).imageDataUrl;
     }
 
-    async function callBuiltInImageEdit(sourceBlob, prompt, size = '3072x1728', mode = 'redraw') {
+    async function callBuiltInImageEdit(sourceBlob, prompt, size = '', mode = 'redraw') {
+      const payload = {
+        mode,
+        prompt: `${prompt.trim()}。${text('promptGuard')}`,
+        sourceImageDataUrl: await blobToDataUrl(sourceBlob)
+      };
+      if (size) payload.size = size;
       const response = await fetchBuiltInAi('/v1/view/edit', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
-        body: JSON.stringify({
-          mode,
-          prompt: `${prompt.trim()}。${text('promptGuard')}`,
-          size,
-          sourceImageDataUrl: await blobToDataUrl(sourceBlob)
-        })
+        body: JSON.stringify(payload)
       });
       return (await readJsonResponse(response)).imageDataUrl;
     }
@@ -4628,6 +4695,11 @@
       button.addEventListener('click', () => insertPromptPreset(button));
     });
     aiPrompt.addEventListener('input', syncPresetButtons);
+    aiSettingsToggle.addEventListener('click', () => aiSettings.classList.toggle('is-open'));
+    aiSaveWorkerUrlButton.addEventListener('click', saveAiWorkerUrl);
+    aiWorkerUrlInput.addEventListener('keydown', (event) => {
+      if (event.key === 'Enter') saveAiWorkerUrl();
+    });
     aboutButton.addEventListener('click', toggleAboutPanel);
     aboutCloseButton.addEventListener('click', closeAboutPanel);
     [exploreKindPanorama, exploreKindImage].forEach((input) => input.addEventListener('change', syncExploreKindUi));
