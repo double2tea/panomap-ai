@@ -51,20 +51,51 @@ function corsHeaders(request, env) {
   };
 }
 
-function readApiKey(env) {
-  const apiKey = String(env.IMAGE_API_KEY || '').trim();
-  if (!apiKey) throw Object.assign(new Error('Missing IMAGE_API_KEY.'), { status: 500 });
-  return apiKey;
+function envText(env, key) {
+  return String(env[key] || '').trim();
 }
 
-function baseUrl(env) {
-  return String(env.IMAGE_API_BASE_URL || DEFAULT_BASE_URL).replace(/\/$/, '');
+function providerConfig({ apiKey, baseUrl, model, responseFormat }) {
+  return {
+    apiKey,
+    baseUrl: String(baseUrl || DEFAULT_BASE_URL).replace(/\/$/, ''),
+    model,
+    responseFormat
+  };
 }
 
-function imageModel(env) {
-  const model = String(env.IMAGE_MODEL || '').trim();
-  if (!model) throw Object.assign(new Error('Missing IMAGE_MODEL.'), { status: 500 });
-  return model;
+function imageProviders(env) {
+  const providers = [];
+  const primaryApiKey = envText(env, 'IMAGE_API_KEY');
+  const primaryModel = envText(env, 'IMAGE_MODEL');
+  if (primaryApiKey || primaryModel) {
+    if (!primaryApiKey) throw Object.assign(new Error('Missing IMAGE_API_KEY.'), { status: 500 });
+    if (!primaryModel) throw Object.assign(new Error('Missing IMAGE_MODEL.'), { status: 500 });
+    providers.push(providerConfig({
+      apiKey: primaryApiKey,
+      baseUrl: env.IMAGE_API_BASE_URL,
+      model: primaryModel,
+      responseFormat: envText(env, 'IMAGE_RESPONSE_FORMAT')
+    }));
+  }
+
+  const fallbackApiKey = envText(env, 'FALLBACK_IMAGE_API_KEY');
+  const fallbackBaseUrl = envText(env, 'FALLBACK_IMAGE_API_BASE_URL');
+  const fallbackModel = envText(env, 'FALLBACK_IMAGE_MODEL');
+  if (fallbackApiKey || fallbackBaseUrl || fallbackModel) {
+    if (!fallbackApiKey) throw Object.assign(new Error('Missing FALLBACK_IMAGE_API_KEY.'), { status: 500 });
+    if (!fallbackBaseUrl) throw Object.assign(new Error('Missing FALLBACK_IMAGE_API_BASE_URL.'), { status: 500 });
+    if (!fallbackModel) throw Object.assign(new Error('Missing FALLBACK_IMAGE_MODEL.'), { status: 500 });
+    providers.push(providerConfig({
+      apiKey: fallbackApiKey,
+      baseUrl: fallbackBaseUrl,
+      model: fallbackModel,
+      responseFormat: envText(env, 'FALLBACK_IMAGE_RESPONSE_FORMAT')
+    }));
+  }
+
+  if (!providers.length) throw Object.assign(new Error('Missing IMAGE_API_KEY.'), { status: 500 });
+  return providers;
 }
 
 function generationSize(env) {
@@ -75,13 +106,8 @@ function editSize(env) {
   return String(env.IMAGE_EDIT_SIZE || DEFAULT_EDIT_SIZE).trim();
 }
 
-function responseFormat(env) {
-  return String(env.IMAGE_RESPONSE_FORMAT || '').trim();
-}
-
-function withOptionalResponseFormat(body, env) {
-  const format = responseFormat(env);
-  return format ? { ...body, response_format: format } : body;
+function withOptionalResponseFormat(body, provider) {
+  return provider.responseFormat ? { ...body, response_format: provider.responseFormat } : body;
 }
 
 async function readJson(request) {
@@ -135,11 +161,11 @@ function imageDataUrlFromPayload(payload) {
   throw Object.assign(new Error('Upstream returned an image without data.'), { status: 502 });
 }
 
-async function callUpstream(fetchImpl, env, path, init) {
-  const response = await fetchImpl(`${baseUrl(env)}${path}`, {
+async function callProvider(fetchImpl, provider, path, init) {
+  const response = await fetchImpl(`${provider.baseUrl}${path}`, {
     ...init,
     headers: {
-      authorization: `Bearer ${readApiKey(env)}`,
+      authorization: `Bearer ${provider.apiKey}`,
       ...init.headers
     }
   });
@@ -150,6 +176,18 @@ async function callUpstream(fetchImpl, env, path, init) {
     });
   }
   return payload;
+}
+
+async function callImageProvider(fetchImpl, env, path, initForProvider) {
+  const providers = imageProviders(env);
+  for (const [index, provider] of providers.entries()) {
+    try {
+      return await callProvider(fetchImpl, provider, path, initForProvider(provider));
+    } catch (error) {
+      if (index === providers.length - 1) throw error;
+    }
+  }
+  throw Object.assign(new Error('No image provider configured.'), { status: 500 });
 }
 
 function clientId(request) {
@@ -179,19 +217,19 @@ async function handleGenerate(request, env, fetchImpl, now) {
   assertPrompt(payload.prompt);
   await assertDailyImageLimit(request, env, now);
   const prompt = `${payload.prompt.trim()}. ${PANO_PROMPT_SUFFIX}`;
-  const upstream = await callUpstream(fetchImpl, env, '/images/generations', {
+  const upstream = await callImageProvider(fetchImpl, env, '/images/generations', (provider) => ({
     body: JSON.stringify(withOptionalResponseFormat({
-      model: imageModel(env),
+      model: provider.model,
       n: 1,
       prompt,
       quality: 'high',
       size: payload.size || generationSize(env)
-    }, env)),
+    }, provider)),
     headers: {
       'content-type': 'application/json'
     },
     method: 'POST'
-  });
+  }));
   return {
     createdAt: new Date().toISOString(),
     imageDataUrl: imageDataUrlFromPayload(upstream),
@@ -207,26 +245,30 @@ async function handleEdit(request, env, fetchImpl, now) {
   }
   const sourceBlob = dataUrlToBlob(payload.sourceImageDataUrl);
   await assertDailyImageLimit(request, env, now);
-  const formData = new FormData();
-  formData.set('model', imageModel(env));
-  formData.set(
-    'prompt',
-    payload.mode === 'clarify'
-      ? `${payload.prompt.trim()}. Improve clarity and preserve the same composition.`
-      : payload.prompt.trim()
-  );
-  formData.set('size', payload.size || editSize(env));
-  formData.set('quality', 'high');
-  if (responseFormat(env)) formData.set('response_format', responseFormat(env));
-  formData.set('image', sourceBlob, 'source.png');
-  const upstream = await callUpstream(fetchImpl, env, '/images/edits', {
-    body: formData,
-    method: 'POST'
+  const upstream = await callImageProvider(fetchImpl, env, '/images/edits', (provider) => {
+    const formData = new FormData();
+    formData.set('model', provider.model);
+    formData.set(
+      'prompt',
+      payload.mode === 'clarify'
+        ? `${payload.prompt.trim()}. Improve clarity and preserve the same composition.`
+        : payload.prompt.trim()
+    );
+    formData.set('size', payload.size || editSize(env));
+    formData.set('quality', 'high');
+    if (provider.responseFormat) formData.set('response_format', provider.responseFormat);
+    formData.set('image', sourceBlob, 'source.png');
+    return {
+      body: formData,
+      method: 'POST'
+    };
   });
   return {
     createdAt: new Date().toISOString(),
     imageDataUrl: imageDataUrlFromPayload(upstream),
-    prompt: formData.get('prompt')
+    prompt: payload.mode === 'clarify'
+      ? `${payload.prompt.trim()}. Improve clarity and preserve the same composition.`
+      : payload.prompt.trim()
   };
 }
 
@@ -250,16 +292,19 @@ async function runExploreJob(jobId, payload, env, fetchImpl) {
   await writeJob(env, started);
 
   try {
-    const formData = new FormData();
-    formData.set('model', imageModel(env));
-    formData.set('prompt', `${payload.prompt.trim()}. ${EXPLORE_PROMPT_SUFFIX}`);
-    formData.set('size', generationSize(env));
-    formData.set('quality', 'high');
-    if (responseFormat(env)) formData.set('response_format', responseFormat(env));
-    formData.set('image', dataUrlToBlob(payload.sourceViewDataUrl), 'source-view.png');
-    const upstream = await callUpstream(fetchImpl, env, '/images/edits', {
-      body: formData,
-      method: 'POST'
+    const sourceBlob = dataUrlToBlob(payload.sourceViewDataUrl);
+    const upstream = await callImageProvider(fetchImpl, env, '/images/edits', (provider) => {
+      const formData = new FormData();
+      formData.set('model', provider.model);
+      formData.set('prompt', `${payload.prompt.trim()}. ${EXPLORE_PROMPT_SUFFIX}`);
+      formData.set('size', generationSize(env));
+      formData.set('quality', 'high');
+      if (provider.responseFormat) formData.set('response_format', provider.responseFormat);
+      formData.set('image', sourceBlob, 'source-view.png');
+      return {
+        body: formData,
+        method: 'POST'
+      };
     });
     await writeJob(env, {
       completedAt: new Date().toISOString(),

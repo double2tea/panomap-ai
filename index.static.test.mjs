@@ -13,6 +13,7 @@ test('readme uses organized current panorama assets only', () => {
   assert.match(readme, /2:1 equirectangular panorama sample/);
   assert.doesNotMatch(readme, /panoviewer-.*\.png/);
   assert.doesNotMatch(readme, /gpt-image-1\.5|gpt-image-1-mini|gpt-image-1/);
+  assert.doesNotMatch(readme, /sk-[A-Za-z0-9_-]+/);
 });
 
 test('ai entrypoint is present in the compact toolbar', () => {

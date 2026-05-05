@@ -185,6 +185,90 @@ test('image provider can be configured for openai compatible services', async ()
   assert.equal(upstreamForm.get('response_format'), 'b64_json');
 });
 
+test('fallback image provider is used when primary generation fails', async () => {
+  const calls = [];
+  const worker = workerWithFetch(async (url, init) => {
+    calls.push({ body: JSON.parse(init.body), token: init.headers.authorization, url });
+    if (url === 'https://upstream.test/v1/images/generations') {
+      return Response.json({ error: 'primary unavailable' }, { status: 503 });
+    }
+    return Response.json({ data: [{ b64_json: 'aGVsbG8=' }] });
+  });
+
+  const response = await worker.fetch(
+    jsonRequest('/v1/pano/generate', { prompt: 'future city' }),
+    env({
+      FALLBACK_IMAGE_API_BASE_URL: 'https://www.right.codes/gpt/v1',
+      FALLBACK_IMAGE_API_KEY: 'fallback-key',
+      FALLBACK_IMAGE_MODEL: 'gpt-image-2'
+    })
+  );
+  const body = await response.json();
+
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].token, 'Bearer test-key');
+  assert.equal(calls[1].url, 'https://www.right.codes/gpt/v1/images/generations');
+  assert.equal(calls[1].token, 'Bearer fallback-key');
+  assert.equal(calls[1].body.model, 'gpt-image-2');
+  assert.equal(body.imageDataUrl, pngDataUrl);
+});
+
+test('fallback image provider can run without a primary provider', async () => {
+  let upstreamBody;
+  const worker = workerWithFetch(async (url, init) => {
+    assert.equal(url, 'https://www.right.codes/gpt/v1/images/generations');
+    assert.equal(init.headers.authorization, 'Bearer fallback-key');
+    upstreamBody = JSON.parse(init.body);
+    return Response.json({ data: [{ b64_json: 'aGVsbG8=' }] });
+  });
+
+  const response = await worker.fetch(
+    jsonRequest('/v1/pano/generate', { prompt: 'future city' }),
+    env({
+      IMAGE_API_KEY: '',
+      IMAGE_MODEL: '',
+      FALLBACK_IMAGE_API_BASE_URL: 'https://www.right.codes/gpt/v1',
+      FALLBACK_IMAGE_API_KEY: 'fallback-key',
+      FALLBACK_IMAGE_MODEL: 'gpt-image-2'
+    })
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(upstreamBody.model, 'gpt-image-2');
+});
+
+test('fallback image provider is used when primary edit fails', async () => {
+  const calls = [];
+  const worker = workerWithFetch(async (url, init) => {
+    calls.push({ body: init.body, token: init.headers.authorization, url });
+    if (url === 'https://upstream.test/v1/images/edits') {
+      return Response.json({ error: 'primary unavailable' }, { status: 503 });
+    }
+    return Response.json({ data: [{ b64_json: 'aGVsbG8=' }] });
+  });
+
+  const response = await worker.fetch(
+    jsonRequest('/v1/view/edit', {
+      mode: 'redraw',
+      prompt: 'make the building cinematic',
+      sourceImageDataUrl: pngDataUrl
+    }),
+    env({
+      FALLBACK_IMAGE_API_BASE_URL: 'https://www.right.codes/gpt/v1',
+      FALLBACK_IMAGE_API_KEY: 'fallback-key',
+      FALLBACK_IMAGE_MODEL: 'gpt-image-2'
+    })
+  );
+
+  assert.equal(response.status, 200);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].url, 'https://www.right.codes/gpt/v1/images/edits');
+  assert.equal(calls[1].token, 'Bearer fallback-key');
+  assert.equal(calls[1].body.get('model'), 'gpt-image-2');
+  assert.equal(calls[1].body.get('image') instanceof Blob, true);
+});
+
 test('daily image limit returns 429', async () => {
   const worker = workerWithFetch(async () => Response.json({ data: [{ b64_json: 'aGVsbG8=' }] }));
   const request = () => jsonRequest('/v1/pano/generate', { prompt: 'city' });

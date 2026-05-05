@@ -132,9 +132,21 @@ Worker 配置位于 `ai-worker/wrangler.toml`：
 - `IMAGE_GENERATION_SIZE`
 - `IMAGE_EDIT_SIZE`
 - `IMAGE_RESPONSE_FORMAT`
+- `FALLBACK_IMAGE_API_BASE_URL`
+- `FALLBACK_IMAGE_MODEL`
+- `FALLBACK_IMAGE_RESPONSE_FORMAT`
 - `DAILY_IMAGE_LIMIT`
 - `PUBLIC_ALLOWED_ORIGIN`
 - `EXPLORE_JOBS`
+
+如需配置备用图像服务端，可额外写入：
+
+```bash
+cd ai-worker
+npx wrangler secret put FALLBACK_IMAGE_API_KEY
+```
+
+备用服务端只在主图像服务请求失败时使用。仓库不会保存任何供应商 API Key。
 
 ## 测试
 
@@ -288,9 +300,21 @@ Required Worker configuration lives in `ai-worker/wrangler.toml`:
 - `IMAGE_GENERATION_SIZE`
 - `IMAGE_EDIT_SIZE`
 - `IMAGE_RESPONSE_FORMAT`
+- `FALLBACK_IMAGE_API_BASE_URL`
+- `FALLBACK_IMAGE_MODEL`
+- `FALLBACK_IMAGE_RESPONSE_FORMAT`
 - `DAILY_IMAGE_LIMIT`
 - `PUBLIC_ALLOWED_ORIGIN`
 - `EXPLORE_JOBS`
+
+To configure a fallback image provider, also set:
+
+```bash
+cd ai-worker
+npx wrangler secret put FALLBACK_IMAGE_API_KEY
+```
+
+The fallback provider is used only when the primary image provider request fails. Provider API keys are never stored in the repository.
 
 ## Tests
 
