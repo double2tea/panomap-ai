@@ -4,6 +4,8 @@
 
 一个 AI 全景地图与空间探索工具。你可以上传 360 度全景图，在浏览器里查看、截图、生成新场景，并导出一个轻量的交互式导览 HTML。
 
+PanoMap AI 依赖 `gpt-image-2` 这类图像生成模型生成 360 度全景图，让普通图片查看器变成一个可探索、可延展的 AI 场景系统。它可以被理解为一个轻量版“AI Google Maps / AI 场景地图”：从一张全景出发，继续生成建筑内部、街区转角、房间延伸、虚拟展厅或故事场景，形成可点击进入的空间入口。
+
 [在线体验](https://panomap-ai.pages.dev/)
 
 ![PanoMap AI 预览](./panoviewer-production-optimized.png)
@@ -14,9 +16,10 @@
 - 多种查看方式：校正视图、沉浸视图、原图视图、单色模式、清晰增强。
 - 截图导出：按当前模式生成文件名，适合快速保存视角结果。
 - 图片导入：支持点击上传、拖拽上传、直接粘贴图片。
-- AI 生成全景：通过 Cloudflare Worker 调用 12AI 图像接口，密钥不暴露在前端。
+- AI 生成全景：通过 Cloudflare Worker 调用 12AI 的 `gpt-image-2` 图像接口，密钥不暴露在前端。
 - AI 视角成片：可对当前视角进行重绘、清晰化和实验性全景回写。
 - 空间入口：在当前画面中生成下一场景入口，可选择生成全景图或普通视角图。
+- AI 场景玩法：适合 AI 地图、室内漫游、虚拟看房、展厅导览、游戏概念场景、故事世界探索等实验。
 - 导览地图：按项目隔离本地导览数据，并可导出单文件 HTML 导览。
 - 中英文界面：应用内支持中文和英文切换。
 
@@ -109,6 +112,8 @@ MIT
 
 AI-powered panorama map explorer. Upload a 360 panorama, explore it in the browser, generate new panorama scenes, and export a lightweight interactive tour.
 
+PanoMap AI relies on image generation models such as `gpt-image-2` to create 360 panorama images, turning a simple panorama viewer into an extensible AI scene system. Think of it as a lightweight "AI Google Maps / AI scene map": start from one panorama, generate interiors, street corners, room extensions, virtual showrooms, or story locations, then enter them through clickable spatial portals.
+
 [Live Demo](https://panomap-ai.pages.dev/)
 
 ![PanoMap AI preview](./panoviewer-production-optimized.png)
@@ -119,9 +124,10 @@ AI-powered panorama map explorer. Upload a 360 panorama, explore it in the brows
 - Corrected view, immersive view, raw image view, monochrome mode, and clarity enhancement.
 - Screenshot export with current-mode naming.
 - Paste, click, and drag-and-drop image import.
-- AI panorama generation through a Cloudflare Worker.
+- AI panorama generation through `gpt-image-2` via a Cloudflare Worker.
 - AI view rendering, clarity enhancement, and experimental panorama write-back.
 - Spatial exploration portals: generate the next panorama or a normal view image from the current region.
+- AI scene workflows for AI maps, interior walkthroughs, real-estate previews, virtual exhibitions, game concept scenes, and story-world exploration.
 - Project-scoped local tour data with an exportable single-file HTML guide.
 - Chinese and English UI.
 
