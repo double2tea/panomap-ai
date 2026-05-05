@@ -55,12 +55,13 @@ function envText(env, key) {
   return String(env[key] || '').trim();
 }
 
-function providerConfig({ apiKey, baseUrl, model, responseFormat }) {
+function providerConfig({ apiKey, baseUrl, model, responseFormat, type }) {
   return {
     apiKey,
     baseUrl: String(baseUrl || DEFAULT_BASE_URL).replace(/\/$/, ''),
     model,
-    responseFormat
+    responseFormat,
+    type
   };
 }
 
@@ -75,7 +76,8 @@ function imageProviders(env) {
       apiKey: primaryApiKey,
       baseUrl: env.IMAGE_API_BASE_URL,
       model: primaryModel,
-      responseFormat: envText(env, 'IMAGE_RESPONSE_FORMAT')
+      responseFormat: envText(env, 'IMAGE_RESPONSE_FORMAT'),
+      type: 'primary'
     }));
   }
 
@@ -90,7 +92,8 @@ function imageProviders(env) {
       apiKey: fallbackApiKey,
       baseUrl: fallbackBaseUrl,
       model: fallbackModel,
-      responseFormat: envText(env, 'FALLBACK_IMAGE_RESPONSE_FORMAT')
+      responseFormat: envText(env, 'FALLBACK_IMAGE_RESPONSE_FORMAT'),
+      type: 'fallback'
     }));
   }
 
@@ -178,10 +181,11 @@ async function callProvider(fetchImpl, provider, path, init) {
   return payload;
 }
 
-async function callImageProvider(fetchImpl, env, path, initForProvider) {
+async function callImageProvider(fetchImpl, env, path, initForProvider, beforeProvider = async () => {}) {
   const providers = imageProviders(env);
   for (const [index, provider] of providers.entries()) {
     try {
+      await beforeProvider(provider);
       return await callProvider(fetchImpl, provider, path, initForProvider(provider));
     } catch (error) {
       if (index === providers.length - 1) throw error;
@@ -212,24 +216,49 @@ async function assertDailyImageLimit(request, env, now) {
   await store.put(key, String(used + 1), { expirationTtl: 172800 });
 }
 
+async function assertFallbackDailyImageLimit(clientKey, env, now) {
+  const limit = Number(env.FALLBACK_DAILY_IMAGE_LIMIT || 3);
+  if (!Number.isFinite(limit) || limit <= 0) return;
+  const store = exploreJobs(env);
+  const day = new Date(now()).toISOString().slice(0, 10);
+  const key = `fallback-image:${day}:${clientKey}`;
+  const used = Number(await store.get(key) || 0);
+  if (used >= limit) {
+    throw Object.assign(new Error('今日备用图像服务次数已用完。'), { status: 429 });
+  }
+  await store.put(key, String(used + 1), { expirationTtl: 172800 });
+}
+
+function fallbackLimiter(clientKey, env, now) {
+  return async (provider) => {
+    if (provider.type === 'fallback') await assertFallbackDailyImageLimit(clientKey, env, now);
+  };
+}
+
 async function handleGenerate(request, env, fetchImpl, now) {
   const payload = await readJson(request);
   assertPrompt(payload.prompt);
   await assertDailyImageLimit(request, env, now);
   const prompt = `${payload.prompt.trim()}. ${PANO_PROMPT_SUFFIX}`;
-  const upstream = await callImageProvider(fetchImpl, env, '/images/generations', (provider) => ({
-    body: JSON.stringify(withOptionalResponseFormat({
-      model: provider.model,
-      n: 1,
-      prompt,
-      quality: 'high',
-      size: payload.size || generationSize(env)
-    }, provider)),
-    headers: {
-      'content-type': 'application/json'
-    },
-    method: 'POST'
-  }));
+  const upstream = await callImageProvider(
+    fetchImpl,
+    env,
+    '/images/generations',
+    (provider) => ({
+      body: JSON.stringify(withOptionalResponseFormat({
+        model: provider.model,
+        n: 1,
+        prompt,
+        quality: 'high',
+        size: payload.size || generationSize(env)
+      }, provider)),
+      headers: {
+        'content-type': 'application/json'
+      },
+      method: 'POST'
+    }),
+    fallbackLimiter(clientId(request), env, now)
+  );
   return {
     createdAt: new Date().toISOString(),
     imageDataUrl: imageDataUrlFromPayload(upstream),
@@ -245,24 +274,30 @@ async function handleEdit(request, env, fetchImpl, now) {
   }
   const sourceBlob = dataUrlToBlob(payload.sourceImageDataUrl);
   await assertDailyImageLimit(request, env, now);
-  const upstream = await callImageProvider(fetchImpl, env, '/images/edits', (provider) => {
-    const formData = new FormData();
-    formData.set('model', provider.model);
-    formData.set(
-      'prompt',
-      payload.mode === 'clarify'
-        ? `${payload.prompt.trim()}. Improve clarity and preserve the same composition.`
-        : payload.prompt.trim()
-    );
-    formData.set('size', payload.size || editSize(env));
-    formData.set('quality', 'high');
-    if (provider.responseFormat) formData.set('response_format', provider.responseFormat);
-    formData.set('image', sourceBlob, 'source.png');
-    return {
-      body: formData,
-      method: 'POST'
-    };
-  });
+  const upstream = await callImageProvider(
+    fetchImpl,
+    env,
+    '/images/edits',
+    (provider) => {
+      const formData = new FormData();
+      formData.set('model', provider.model);
+      formData.set(
+        'prompt',
+        payload.mode === 'clarify'
+          ? `${payload.prompt.trim()}. Improve clarity and preserve the same composition.`
+          : payload.prompt.trim()
+      );
+      formData.set('size', payload.size || editSize(env));
+      formData.set('quality', 'high');
+      if (provider.responseFormat) formData.set('response_format', provider.responseFormat);
+      formData.set('image', sourceBlob, 'source.png');
+      return {
+        body: formData,
+        method: 'POST'
+      };
+    },
+    fallbackLimiter(clientId(request), env, now)
+  );
   return {
     createdAt: new Date().toISOString(),
     imageDataUrl: imageDataUrlFromPayload(upstream),
@@ -282,7 +317,7 @@ async function readJob(env, jobId) {
   return JSON.parse(value);
 }
 
-async function runExploreJob(jobId, payload, env, fetchImpl) {
+async function runExploreJob(jobId, payload, env, fetchImpl, now) {
   const started = {
     createdAt: payload.createdAt,
     jobId,
@@ -293,19 +328,25 @@ async function runExploreJob(jobId, payload, env, fetchImpl) {
 
   try {
     const sourceBlob = dataUrlToBlob(payload.sourceViewDataUrl);
-    const upstream = await callImageProvider(fetchImpl, env, '/images/edits', (provider) => {
-      const formData = new FormData();
-      formData.set('model', provider.model);
-      formData.set('prompt', `${payload.prompt.trim()}. ${EXPLORE_PROMPT_SUFFIX}`);
-      formData.set('size', generationSize(env));
-      formData.set('quality', 'high');
-      if (provider.responseFormat) formData.set('response_format', provider.responseFormat);
-      formData.set('image', sourceBlob, 'source-view.png');
-      return {
-        body: formData,
-        method: 'POST'
-      };
-    });
+    const upstream = await callImageProvider(
+      fetchImpl,
+      env,
+      '/images/edits',
+      (provider) => {
+        const formData = new FormData();
+        formData.set('model', provider.model);
+        formData.set('prompt', `${payload.prompt.trim()}. ${EXPLORE_PROMPT_SUFFIX}`);
+        formData.set('size', generationSize(env));
+        formData.set('quality', 'high');
+        if (provider.responseFormat) formData.set('response_format', provider.responseFormat);
+        formData.set('image', sourceBlob, 'source-view.png');
+        return {
+          body: formData,
+          method: 'POST'
+        };
+      },
+      fallbackLimiter(payload.clientId, env, now)
+    );
     await writeJob(env, {
       completedAt: new Date().toISOString(),
       createdAt: payload.createdAt,
@@ -345,12 +386,13 @@ async function handleExploreJobCreate(request, env, fetchImpl, executionContext,
   await writeJob(env, queued);
   const taskPayload = {
     camera: payload.camera,
+    clientId: clientId(request),
     createdAt,
     parentNodeId: payload.parentNodeId || 'root',
     prompt: payload.prompt,
     sourceViewDataUrl: payload.sourceViewDataUrl
   };
-  const task = runExploreJob(jobId, taskPayload, env, fetchImpl);
+  const task = runExploreJob(jobId, taskPayload, env, fetchImpl, now);
   if (executionContext && typeof executionContext.waitUntil === 'function') {
     executionContext.waitUntil(task);
   } else {

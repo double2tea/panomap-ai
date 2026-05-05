@@ -269,6 +269,31 @@ test('fallback image provider is used when primary edit fails', async () => {
   assert.equal(calls[1].body.get('image') instanceof Blob, true);
 });
 
+test('fallback image provider has a separate daily limit', async () => {
+  const worker = workerWithFetch(async (url) => {
+    assert.equal(url, 'https://www.right.codes/gpt/v1/images/generations');
+    return Response.json({ data: [{ b64_json: 'aGVsbG8=' }] });
+  });
+  const limitKv = kvStore();
+  const fallbackOnlyEnv = () => env({
+    DAILY_IMAGE_LIMIT: '8',
+    EXPLORE_JOBS: limitKv,
+    FALLBACK_DAILY_IMAGE_LIMIT: '1',
+    FALLBACK_IMAGE_API_BASE_URL: 'https://www.right.codes/gpt/v1',
+    FALLBACK_IMAGE_API_KEY: 'fallback-key',
+    FALLBACK_IMAGE_MODEL: 'gpt-image-2',
+    IMAGE_API_KEY: '',
+    IMAGE_MODEL: ''
+  });
+
+  assert.equal((await worker.fetch(jsonRequest('/v1/pano/generate', { prompt: 'city' }), fallbackOnlyEnv())).status, 200);
+  const response = await worker.fetch(jsonRequest('/v1/pano/generate', { prompt: 'city' }), fallbackOnlyEnv());
+  const body = await response.json();
+
+  assert.equal(response.status, 429);
+  assert.equal(body.error, '今日备用图像服务次数已用完。');
+});
+
 test('daily image limit returns 429', async () => {
   const worker = workerWithFetch(async () => Response.json({ data: [{ b64_json: 'aGVsbG8=' }] }));
   const request = () => jsonRequest('/v1/pano/generate', { prompt: 'city' });
