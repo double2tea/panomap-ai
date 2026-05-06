@@ -55,13 +55,12 @@ function envText(env, key) {
   return String(env[key] || '').trim();
 }
 
-function providerConfig({ apiKey, baseUrl, model, responseFormat, type }) {
+function providerConfig({ apiKey, baseUrl, model, responseFormat }) {
   return {
     apiKey,
     baseUrl: String(baseUrl || DEFAULT_BASE_URL).replace(/\/$/, ''),
     model,
-    responseFormat,
-    type
+    responseFormat
   };
 }
 
@@ -76,8 +75,7 @@ function imageProviders(env) {
       apiKey: primaryApiKey,
       baseUrl: env.IMAGE_API_BASE_URL,
       model: primaryModel,
-      responseFormat: envText(env, 'IMAGE_RESPONSE_FORMAT'),
-      type: 'primary'
+      responseFormat: envText(env, 'IMAGE_RESPONSE_FORMAT')
     }));
   }
 
@@ -92,8 +90,7 @@ function imageProviders(env) {
       apiKey: fallbackApiKey,
       baseUrl: fallbackBaseUrl,
       model: fallbackModel,
-      responseFormat: envText(env, 'FALLBACK_IMAGE_RESPONSE_FORMAT'),
-      type: 'fallback'
+      responseFormat: envText(env, 'FALLBACK_IMAGE_RESPONSE_FORMAT')
     }));
   }
 
@@ -181,11 +178,10 @@ async function callProvider(fetchImpl, provider, path, init) {
   return payload;
 }
 
-async function callImageProvider(fetchImpl, env, path, initForProvider, beforeProvider = async () => {}) {
+async function callImageProvider(fetchImpl, env, path, initForProvider) {
   const providers = imageProviders(env);
   for (const [index, provider] of providers.entries()) {
     try {
-      await beforeProvider(provider);
       return await callProvider(fetchImpl, provider, path, initForProvider(provider));
     } catch (error) {
       if (index === providers.length - 1) throw error;
@@ -216,25 +212,6 @@ async function assertDailyImageLimit(request, env, now) {
   await store.put(key, String(used + 1), { expirationTtl: 172800 });
 }
 
-async function assertFallbackDailyImageLimit(clientKey, env, now) {
-  const limit = Number(env.FALLBACK_DAILY_IMAGE_LIMIT || 3);
-  if (!Number.isFinite(limit) || limit <= 0) return;
-  const store = exploreJobs(env);
-  const day = new Date(now()).toISOString().slice(0, 10);
-  const key = `fallback-image:${day}:${clientKey}`;
-  const used = Number(await store.get(key) || 0);
-  if (used >= limit) {
-    throw Object.assign(new Error('今日备用图像服务次数已用完。'), { status: 429 });
-  }
-  await store.put(key, String(used + 1), { expirationTtl: 172800 });
-}
-
-function fallbackLimiter(clientKey, env, now) {
-  return async (provider) => {
-    if (provider.type === 'fallback') await assertFallbackDailyImageLimit(clientKey, env, now);
-  };
-}
-
 async function handleGenerate(request, env, fetchImpl, now) {
   const payload = await readJson(request);
   assertPrompt(payload.prompt);
@@ -256,8 +233,7 @@ async function handleGenerate(request, env, fetchImpl, now) {
         'content-type': 'application/json'
       },
       method: 'POST'
-    }),
-    fallbackLimiter(clientId(request), env, now)
+    })
   );
   return {
     createdAt: new Date().toISOString(),
@@ -295,8 +271,7 @@ async function handleEdit(request, env, fetchImpl, now) {
         body: formData,
         method: 'POST'
       };
-    },
-    fallbackLimiter(clientId(request), env, now)
+    }
   );
   return {
     createdAt: new Date().toISOString(),
@@ -342,10 +317,9 @@ async function runExploreJob(jobId, payload, env, fetchImpl, now) {
         formData.set('image', sourceBlob, 'source-view.png');
         return {
           body: formData,
-          method: 'POST'
-        };
-      },
-      fallbackLimiter(payload.clientId, env, now)
+        method: 'POST'
+      };
+      }
     );
     await writeJob(env, {
       completedAt: new Date().toISOString(),
@@ -386,7 +360,6 @@ async function handleExploreJobCreate(request, env, fetchImpl, executionContext,
   await writeJob(env, queued);
   const taskPayload = {
     camera: payload.camera,
-    clientId: clientId(request),
     createdAt,
     parentNodeId: payload.parentNodeId || 'root',
     prompt: payload.prompt,

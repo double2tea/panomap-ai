@@ -269,16 +269,15 @@ test('fallback image provider is used when primary edit fails', async () => {
   assert.equal(calls[1].body.get('image') instanceof Blob, true);
 });
 
-test('fallback image provider has a separate daily limit', async () => {
+test('fallback image provider shares the daily image limit', async () => {
   const worker = workerWithFetch(async (url) => {
     assert.equal(url, 'https://www.right.codes/gpt/v1/images/generations');
     return Response.json({ data: [{ b64_json: 'aGVsbG8=' }] });
   });
   const limitKv = kvStore();
   const fallbackOnlyEnv = () => env({
-    DAILY_IMAGE_LIMIT: '8',
+    DAILY_IMAGE_LIMIT: '1',
     EXPLORE_JOBS: limitKv,
-    FALLBACK_DAILY_IMAGE_LIMIT: '1',
     FALLBACK_IMAGE_API_BASE_URL: 'https://www.right.codes/gpt/v1',
     FALLBACK_IMAGE_API_KEY: 'fallback-key',
     FALLBACK_IMAGE_MODEL: 'gpt-image-2',
@@ -291,7 +290,7 @@ test('fallback image provider has a separate daily limit', async () => {
   const body = await response.json();
 
   assert.equal(response.status, 429);
-  assert.equal(body.error, '今日备用图像服务次数已用完。');
+  assert.equal(body.error, '今日 AI 图片生成次数已用完（8 次）。');
 });
 
 test('daily image limit returns 429', async () => {

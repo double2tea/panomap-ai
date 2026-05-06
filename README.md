@@ -135,7 +135,6 @@ Worker 配置位于 `ai-worker/wrangler.toml`：
 - `FALLBACK_IMAGE_API_BASE_URL`
 - `FALLBACK_IMAGE_MODEL`
 - `FALLBACK_IMAGE_RESPONSE_FORMAT`
-- `FALLBACK_DAILY_IMAGE_LIMIT`
 - `DAILY_IMAGE_LIMIT`
 - `PUBLIC_ALLOWED_ORIGIN`
 - `EXPLORE_JOBS`
@@ -147,7 +146,7 @@ cd ai-worker
 npx wrangler secret put FALLBACK_IMAGE_API_KEY
 ```
 
-备用服务端只在主图像服务请求失败时使用，并由 `FALLBACK_DAILY_IMAGE_LIMIT` 单独限制每日调用次数。仓库不会保存任何供应商 API Key。
+备用服务端只在主图像服务请求失败时使用，并与主服务共享 `DAILY_IMAGE_LIMIT` 总额度。仓库不会保存任何供应商 API Key。
 
 ## 测试
 
@@ -304,7 +303,6 @@ Required Worker configuration lives in `ai-worker/wrangler.toml`:
 - `FALLBACK_IMAGE_API_BASE_URL`
 - `FALLBACK_IMAGE_MODEL`
 - `FALLBACK_IMAGE_RESPONSE_FORMAT`
-- `FALLBACK_DAILY_IMAGE_LIMIT`
 - `DAILY_IMAGE_LIMIT`
 - `PUBLIC_ALLOWED_ORIGIN`
 - `EXPLORE_JOBS`
@@ -316,7 +314,7 @@ cd ai-worker
 npx wrangler secret put FALLBACK_IMAGE_API_KEY
 ```
 
-The fallback provider is used only when the primary image provider request fails, and `FALLBACK_DAILY_IMAGE_LIMIT` caps its daily usage separately. Provider API keys are never stored in the repository.
+The fallback provider is used only when the primary image provider request fails and shares the same `DAILY_IMAGE_LIMIT` quota with the primary provider. Provider API keys are never stored in the repository.
 
 ## Tests
 
